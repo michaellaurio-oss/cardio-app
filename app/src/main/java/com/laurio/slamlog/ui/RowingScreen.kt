@@ -155,6 +155,9 @@ fun RowingScreen(
             Stepper("Resistance", "${s.rowResistance}",
                 onMinus = { set { it.copy(rowResistance = (it.rowResistance - 1).coerceAtLeast(1)) } },
                 onPlus = { set { it.copy(rowResistance = (it.rowResistance + 1).coerceAtMost(20)) } })
+            Stepper("Warm-up", if (s.rowWarmupSec == 0) "Off" else mmss(s.rowWarmupSec),
+                onMinus = { set { it.copy(rowWarmupSec = (it.rowWarmupSec - 30).coerceAtLeast(0)) } },
+                onPlus = { set { it.copy(rowWarmupSec = (it.rowWarmupSec + 30).coerceAtMost(30 * 60)) } })
             Stepper("Recovery target", "${s.rowTargetHr} bpm",
                 onMinus = { set { it.copy(rowTargetHr = (it.rowTargetHr - 5).coerceAtLeast(80)) } },
                 onPlus = { set { it.copy(rowTargetHr = (it.rowTargetHr + 5).coerceAtMost(200)) } })

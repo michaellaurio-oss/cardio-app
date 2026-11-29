@@ -121,6 +121,14 @@ heart rate comes back down.
   doesn't need Bluetooth. Heart rate (and the recovery clock) comes from the chest strap as usual.
 - Its own History and Trends (pace per mile, recovery to target, miles per week, bests).
 
+## Warm-up (rowing and walk/run)
+
+Rowing and Walk/Run each have a **Warm-up** setting (off by default, 30-second steps up to 30 min).
+After "Get ready" the screen shows WARM-UP with a countdown ("Warm up for 5 minutes", with the walk speed
+for walk/run, and a one-minute warning), then 3-2-1 beeps and the first interval. You can end it early.
+Heart rate and calories include the warm-up; recovery timing starts with the intervals. Baseline tests
+have their own warm-up setting, and only tests with the same warm-up are compared.
+
 ## Baseline tests for rowing and walk/run
 
 Rowing and Walk/Run each have a **BASELINE TEST** button, like slam ball's: a fixed workout you repeat

@@ -134,6 +134,9 @@ fun MachineBaselineSettingsScreen(vm: WorkoutViewModel, activity: Activity, onBa
                     onMinus = { change { it.copy(resistance = (it.resistance - 1).coerceAtLeast(1)) } },
                     onPlus = { change { it.copy(resistance = (it.resistance + 1).coerceAtMost(20)) } })
             }
+            Stepper("Warm-up", if (b.warmupSec == 0) "Off" else mmss(b.warmupSec),
+                onMinus = { change { it.copy(warmupSec = (it.warmupSec - 30).coerceAtLeast(0)) } },
+                onPlus = { change { it.copy(warmupSec = (it.warmupSec + 30).coerceAtMost(30 * 60)) } })
             Stepper("Recovery target", "${b.targetHr} bpm",
                 onMinus = { change { it.copy(targetHr = (it.targetHr - 5).coerceAtLeast(80)) } },
                 onPlus = { change { it.copy(targetHr = (it.targetHr + 5).coerceAtMost(200)) } })

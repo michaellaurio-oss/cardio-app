@@ -67,6 +67,9 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   `Progress.baselines/excludedBaselines(…, activity)`; `whyNotCompared` dispatches to `whyMachineNotCompared`.
   `BaselineScreen`, `BaselineTrendsScreen` take `activity`; `MachineBaselineSettingsScreen` edits the definition.
   MainActivity's `baselineActivity` picks which baseline the BASELINE* screens show.
+- Warm-up (machines only): `UserSettings.rowWarmupSec`/`runWarmupSec`, `MachineBaseline.warmupSec` →
+  `WorkoutConfig.warmupSec` → `Session.warmupSec`. `Phase.WARMUP` sits between GET_READY and the first `startSet()`
+  (`startWarmup()`; GET_READY skips its 3-2-1 beeps when a warm-up follows). Baselines match on warm-up.
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
   average of the previous 3, under 2% = "about the same". Power per heartbeat = `avgWatts / avgHr`.
   Reuses `TrendChart`/`Choice`/`Legend` (internal in TrendsScreen.kt) and `HalfTable`.

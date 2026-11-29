@@ -54,12 +54,15 @@ data class MachineBaseline(
     val restUntilTarget: Boolean = true,
     val restSec: Int = 60,
     val targetHr: Int = 130,
+    /** Warm-up before the first interval, seconds (0 = none). */
+    val warmupSec: Int = 0,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("intervals", intervals).put("byTime", byTime).put("intervalSec", intervalSec).put("distanceM", distanceM)
         .put("resistance", resistance).put("speedTenthsMph", speedTenthsMph).put("walkSpeedTenthsMph", walkSpeedTenthsMph)
         .put("inclineTenths", inclineTenths).put("restUntilTarget", restUntilTarget).put("restSec", restSec)
         .put("targetHr", targetHr)
+        .put("warmupSec", warmupSec)
 
     companion object {
         val ROW_DEFAULT = MachineBaseline(intervals = 8, byTime = false, intervalSec = 300, distanceM = 500, resistance = 5)
@@ -80,6 +83,7 @@ data class MachineBaseline(
                 restUntilTarget = o.optBoolean("restUntilTarget", fallback.restUntilTarget),
                 restSec = o.optInt("restSec", fallback.restSec),
                 targetHr = o.optInt("targetHr", fallback.targetHr),
+                warmupSec = o.optInt("warmupSec", fallback.warmupSec),
             )
         } catch (_: Exception) {
             fallback
@@ -115,6 +119,8 @@ data class WorkoutConfig(
     val inclineTenths: Int = 0,
     /** Walk/run: walking speed between runs (tenths of mph). */
     val walkSpeedTenthsMph: Int = 0,
+    /** Rowing / walk-run: warm-up before the first interval, seconds (0 = none). Not saved here. */
+    val warmupSec: Int = 0,
 ) {
     /**
      * Seconds after which an interval ends on the clock: the set time, or for walk/run by distance the time
@@ -172,6 +178,8 @@ data class UserSettings(
     val rowRestSec: Int = 90,
     /** Rowing's own recovery target (first load: the slam ball training target). */
     val rowTargetHr: Int = 130,
+    /** Warm-up before the first rowing interval, seconds (0 = off). */
+    val rowWarmupSec: Int = 0,
     // ---- Walk/Run on a treadmill: run intervals, walking rest until HR recovers ----
     val runIntervals: Int = 6,
     val runByTime: Boolean = true,
@@ -187,6 +195,8 @@ data class UserSettings(
     val runMinRestSec: Int = 60,
     val runRestSec: Int = 90,
     val runTargetHr: Int = 130,
+    /** Warm-up before the first run, seconds (0 = off). */
+    val runWarmupSec: Int = 0,
     /** Baseline tests for rowing and walk/run (slam ball's are the baseline* fields above). */
     val rowBaseline: MachineBaseline = MachineBaseline.ROW_DEFAULT,
     val runBaseline: MachineBaseline = MachineBaseline.RUN_DEFAULT,
@@ -317,6 +327,8 @@ data class Session(
     val inclineTenths: Int = 0,
     /** Walk/run: walking speed between runs (tenths of mph); 0 = not set. */
     val walkSpeedTenthsMph: Int = 0,
+    /** Rowing / walk-run: warm-up before the first interval, seconds (0 = none). */
+    val warmupSec: Int = 0,
 ) {
     val totalReps: Int get() = sets.sumOf { it.reps }
 
@@ -374,7 +386,7 @@ data class Session(
                 (if (speedTenthsMph > 0) " mph" else "") +
                 (if (inclineTenths > 0) " · %.1f%% incline".format(inclineTenths / 10.0) else "")
             Activity.SLAM -> "$n × $targetReps · $ballWeightLbs lb"
-        }
+        } + if (warmupSec > 0) " · %d:%02d warm-up".format(warmupSec / 60, warmupSec % 60) else ""
     }
 
     /** Finished sets (all reps done) with a duration: the ones that show how long a set takes. */
@@ -430,6 +442,7 @@ data class Session(
         .put("speedTenthsMph", speedTenthsMph)
         .put("inclineTenths", inclineTenths)
         .put("walkSpeedTenthsMph", walkSpeedTenthsMph)
+        .put("warmupSec", warmupSec)
 
     companion object {
         fun fromJson(o: JSONObject): Session {
@@ -461,6 +474,7 @@ data class Session(
                 speedTenthsMph = o.optInt("speedTenthsMph", 0),
                 inclineTenths = o.optInt("inclineTenths", 0),
                 walkSpeedTenthsMph = o.optInt("walkSpeedTenthsMph", 0),
+                warmupSec = o.optInt("warmupSec", 0),
             )
         }
     }

@@ -116,6 +116,9 @@ fun RunScreen(
                     "longer. Off: exactly the walk time.",
                 s.runRestUntilTarget,
             ) { v -> set { it.copy(runRestUntilTarget = v, runMinRestSec = walkSec, runRestSec = walkSec) } }
+            Stepper("Warm-up", if (s.runWarmupSec == 0) "Off" else mmss(s.runWarmupSec),
+                onMinus = { set { it.copy(runWarmupSec = (it.runWarmupSec - 30).coerceAtLeast(0)) } },
+                onPlus = { set { it.copy(runWarmupSec = (it.runWarmupSec + 30).coerceAtMost(30 * 60)) } })
             Stepper("Recovery target", "${s.runTargetHr} bpm",
                 onMinus = { set { it.copy(runTargetHr = (it.runTargetHr - 5).coerceAtLeast(80)) } },
                 onPlus = { set { it.copy(runTargetHr = (it.runTargetHr + 5).coerceAtMost(200)) } })

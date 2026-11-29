@@ -85,6 +85,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 
     val (phaseText, phaseColor) = when (ui.phase) {
         Phase.GET_READY -> "GET READY" to Amber
+        Phase.WARMUP -> "WARM-UP" to Amber
         Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM" }) to Orange
         Phase.REST -> "REST" to Mint
         Phase.RECOVERY -> "RECOVERY CHECK" to Sky
@@ -169,6 +170,11 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                     } else {
                         Text(mmss(ui.secondsLeft), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                             fontSize = 96.sp, fontWeight = FontWeight.Black, color = phaseColor)
+                        if (ui.phase == Phase.WARMUP) {
+                            Text("warm-up left · then ${if (ui.activity == Activity.RUN) "run" else "interval"} 1",
+                                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (resting && ui.targetHr > 0) {
                         val reached = ui.timeToTarget
@@ -260,6 +266,9 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 Button(onClick = { vm.skipRest() }, modifier = Modifier.weight(1f).height(56.dp)) {
                     Text(if (ui.machine) "Start next interval" else "Start next set")
                 }
+            }
+            Phase.WARMUP -> OutlinedButton(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text("End warm-up, start interval 1")
             }
             Phase.GET_READY -> Button(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text("Start now")

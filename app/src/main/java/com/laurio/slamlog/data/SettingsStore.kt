@@ -33,6 +33,7 @@ class SettingsStore(context: Context) {
         rowMinRestSec = p.getInt("rowMinRestSec", 60),
         rowRestSec = p.getInt("rowRestSec", 90),
         rowTargetHr = p.getInt("rowTargetHr", p.getInt("recoveryTargetHr", 130)),
+        rowWarmupSec = p.getInt("rowWarmupSec", 0),
         runIntervals = p.getInt("runIntervals", 6),
         runByTime = p.getBoolean("runByTime", true),
         runIntervalSec = p.getInt("runIntervalSec", 120),
@@ -44,6 +45,7 @@ class SettingsStore(context: Context) {
         runMinRestSec = p.getInt("runMinRestSec", 60),
         runRestSec = p.getInt("runRestSec", 90),
         runTargetHr = p.getInt("runTargetHr", p.getInt("recoveryTargetHr", 130)),
+        runWarmupSec = p.getInt("runWarmupSec", 0),
         rowBaseline = MachineBaseline.fromJson(p.getString("rowBaseline", null), MachineBaseline.ROW_DEFAULT),
         runBaseline = MachineBaseline.fromJson(p.getString("runBaseline", null), MachineBaseline.RUN_DEFAULT),
     )
@@ -77,6 +79,7 @@ class SettingsStore(context: Context) {
             .putInt("rowMinRestSec", s.rowMinRestSec)
             .putInt("rowRestSec", s.rowRestSec)
             .putInt("rowTargetHr", s.rowTargetHr)
+            .putInt("rowWarmupSec", s.rowWarmupSec)
             .putInt("runIntervals", s.runIntervals)
             .putBoolean("runByTime", s.runByTime)
             .putInt("runIntervalSec", s.runIntervalSec)
@@ -88,6 +91,7 @@ class SettingsStore(context: Context) {
             .putInt("runMinRestSec", s.runMinRestSec)
             .putInt("runRestSec", s.runRestSec)
             .putInt("runTargetHr", s.runTargetHr)
+            .putInt("runWarmupSec", s.runWarmupSec)
             .putString("rowBaseline", s.rowBaseline.toJson().toString())
             .putString("runBaseline", s.runBaseline.toJson().toString())
             .apply()

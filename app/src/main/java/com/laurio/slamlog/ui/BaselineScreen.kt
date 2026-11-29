@@ -148,6 +148,6 @@ fun machineBaselineText(activity: Activity, b: MachineBaseline): String {
         " · run %.1f / walk %.1f mph · %.1f%%".format(b.speedTenthsMph / 10.0, b.walkSpeedTenthsMph / 10.0, b.inclineTenths / 10.0)
     else " · resistance ${b.resistance}"
     val rest = if (activity == Activity.RUN) "walk" else "rest"
-    return "${b.intervals} × $each$machine · " +
+    return (if (b.warmupSec > 0) "${mmss(b.warmupSec)} warm-up, then " else "") + "${b.intervals} × $each$machine · " +
         if (b.restUntilTarget) "$rest ${mmss(b.restSec)}+ until HR ≤ ${b.targetHr}" else "$rest ${mmss(b.restSec)}"
 }

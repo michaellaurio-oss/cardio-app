@@ -37,7 +37,8 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-enum class Phase { IDLE, GET_READY, WORK, REST, RECOVERY, DONE }
+/** WARMUP: optional, rowing and walk/run only, between GET_READY and the first interval. */
+enum class Phase { IDLE, GET_READY, WARMUP, WORK, REST, RECOVERY, DONE }
 
 data class WorkoutUi(
     val phase: Phase = Phase.IDLE,
@@ -294,6 +295,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 speedTenthsMph = if (activity == Activity.RUN) b.speedTenthsMph else 0,
                 inclineTenths = if (activity == Activity.RUN) b.inclineTenths else 0,
                 walkSpeedTenthsMph = if (activity == Activity.RUN) b.walkSpeedTenthsMph else 0,
+                warmupSec = b.warmupSec,
             ),
             baseline = true,
         )
@@ -316,6 +318,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 activity = Activity.ROW,
                 distanceM = if (s.rowByTime) 0 else s.rowDistanceM,
                 resistance = s.rowResistance,
+                warmupSec = s.rowWarmupSec,
                 intervalSec = if (s.rowByTime) s.rowIntervalSec else 0,
             ),
         )
@@ -341,6 +344,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 speedTenthsMph = s.runSpeedTenthsMph,
                 inclineTenths = s.runInclineTenths,
                 walkSpeedTenthsMph = s.runWalkSpeedTenthsMph,
+                warmupSec = s.runWarmupSec,
             ),
         )
     }
@@ -417,6 +421,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     /** Ongoing notification text for the foreground service. */
     private fun statusText(u: WorkoutUi): String = when (u.phase) {
         Phase.GET_READY -> "Get ready · ${u.secondsLeft} s"
+        Phase.WARMUP -> "Warm-up · ${mmss(u.secondsLeft)} left"
         Phase.WORK ->
             if (u.machine) "Interval ${u.setNumber} of ${u.totalSets} · " + when {
                 u.intervalSec > 0 -> "${mmss((u.intervalSec - u.setElapsedSec).coerceAtLeast(0))} left"
@@ -486,6 +491,19 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             Phase.GET_READY -> {
                 val left = u.secondsLeft - 1
                 _ui.value = base.copy(secondsLeft = left)
+                if (cfg.warmupSec > 0) {
+                    // Warm-up next: it starts quietly; the 3-2-1 beeps come before the first interval.
+                    if (left <= 0) startWarmup()
+                } else {
+                    if (left in 1..3) speaker.beepShort()
+                    if (left <= 0) startSet()
+                }
+            }
+
+            Phase.WARMUP -> {
+                val left = u.secondsLeft - 1
+                _ui.value = base.copy(secondsLeft = left)
+                if (left == 60 && cfg.warmupSec > 90) speaker.say("One minute of warm-up left.")
                 if (left in 1..3) speaker.beepShort()
                 if (left <= 0) startSet()
             }
@@ -700,6 +718,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Warm-up before the first interval (rowing, walk/run). */
+    private fun startWarmup() {
+        _ui.value = _ui.value.copy(phase = Phase.WARMUP, secondsLeft = cfg.warmupSec)
+        val sp = if (cfg.activity == Activity.RUN && cfg.walkSpeedTenthsMph > 0) " Speed ${spokenSpeed(cfg.walkSpeedTenthsMph)}." else ""
+        speaker.say("Warm up for ${spokenTime(cfg.warmupSec)}.$sp")
+    }
+
     /** This workout's recovery target: the baseline's own, or the training target. */
     private fun targetHr(): Int = if (cfg.targetHr > 0) cfg.targetHr else _settings.value.recoveryTargetHr
 
@@ -707,7 +732,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         when (_ui.value.phase) {
             Phase.REST -> startSet()
             Phase.RECOVERY -> finish()
-            Phase.GET_READY -> startSet()
+            Phase.GET_READY -> if (cfg.warmupSec > 0) startWarmup() else startSet()
+            Phase.WARMUP -> startSet()
             else -> Unit
         }
     }
@@ -829,6 +855,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             speedTenthsMph = cfg.speedTenthsMph,
             inclineTenths = cfg.inclineTenths,
             walkSpeedTenthsMph = cfg.walkSpeedTenthsMph,
+            warmupSec = cfg.warmupSec,
         )
         sessionStore.save(session)
         _sessions.value = sessionStore.load()
