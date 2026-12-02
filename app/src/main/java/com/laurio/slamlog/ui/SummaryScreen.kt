@@ -111,7 +111,8 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 Stat("time", mmss(session.durationSec), Modifier.weight(1f))
             }
             Row {
-                Stat("avg pace", session.avgPace?.let { "${mmss(it.roundToInt())}${if (run) "/mi" else "/500"}" } ?: "—", Modifier.weight(1f), color = Sky)
+                // The unit goes in the label: "2:28/500" is too wide for a third of the screen and wrapped.
+                Stat(if (run) "avg pace /mi" else "avg pace /500 m", session.avgPace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f), color = Sky)
                 if (run) Stat("run / walk mph", if (session.speedTenthsMph > 0) "%.1f / %s".format(session.speedTenthsMph / 10.0,
                     if (session.walkSpeedTenthsMph > 0) "%.1f".format(session.walkSpeedTenthsMph / 10.0) else "—") else "—", Modifier.weight(1f))
                 else Stat("resistance", if (session.resistance > 0) "${session.resistance}" else "—", Modifier.weight(1f))
