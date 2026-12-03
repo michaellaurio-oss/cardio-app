@@ -78,7 +78,15 @@ data class WorkoutUi(
     val spm: Double? = null,
     val paceSec: Int? = null,
     val watts: Int? = null,
-)
+    /** Zone 2: the limits, seconds in / below / above the zone so far, and where heart rate is (-1 low, 0 in, 1 high). */
+    val zone2Low: Int = 0,
+    val zone2High: Int = 0,
+    val zone2InSec: Int = 0,
+    val zone2OutSec: Int = 0,
+    val zone2Side: Int? = null,
+) {
+    val zone2: Boolean get() = activity == Activity.ZONE2
+}
 
 class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsStore = SettingsStore(app)
@@ -157,6 +165,18 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private var intervalStrokes = 0
     private val spmSamples = ArrayList<Double>()
     private val wattSamples = ArrayList<Int>()
+    // Zone 2
+    private var z2In = 0
+    private var z2Below = 0
+    private var z2Above = 0
+    /** Seconds in a row out of the zone, on the current side. */
+    private var z2OutRun = 0
+    private var z2LastSide = 0
+    /** Seconds until an out-of-zone alert may repeat; and whether one was given since last in the zone. */
+    private var z2Quiet = 0
+    private var z2Alerted = false
+    /** Heart rate has been up in the zone at least once (the "too low" alert waits for it, or for 2 minutes). */
+    private var z2Reached = false
 
     init {
         viewModelScope.launch { rowMachine.data.collect { d -> if (d != null && cfg.activity == Activity.ROW) onRowerData(d) } }
@@ -349,7 +369,26 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** Start a zone 2 session: warm-up, then the set time with alerts whenever heart rate leaves the zone. */
+    fun startZone2() {
+        val s = _settings.value
+        startWorkout(
+            WorkoutConfig(
+                sets = 1,
+                targetReps = 0,
+                ballWeightLbs = 0,
+                autoCount = false,
+                activity = Activity.ZONE2,
+                intervalSec = s.zone2Sec,
+                warmupSec = s.zone2WarmupSec,
+                zone2Low = s.zone2Low,
+                zone2High = s.zone2High,
+            ),
+        )
+    }
+
     private val machine get() = cfg.activity.isMachine
+    private val zone2 get() = cfg.activity == Activity.ZONE2
 
     private var isBaseline = false
 
@@ -367,6 +406,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         noHrSec = 0
         alarmQuietSec = 0
         recovery60 = null
+        z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
+        z2Alerted = false; z2Reached = false
         startMillis = System.currentTimeMillis()
         lastSession = null
 
@@ -392,8 +433,12 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             resistance = cfg.resistance,
             // The screen counts down whenever the interval ends on the clock (time, or walk/run distance at the set speed).
             intervalSec = cfg.clockEndSec,
+            zone2Low = cfg.zone2Low,
+            zone2High = cfg.zone2High,
         )
-        if (machine) {
+        if (zone2) {
+            speaker.say("Get ready for zone 2. ${spokenTime(cfg.intervalSec)} between ${cfg.zone2Low} and ${cfg.zone2High}.", interrupt = true)
+        } else if (machine) {
             val each = if (cfg.intervalSec > 0) spokenTime(cfg.intervalSec) else Units.spokenDistance(cfg.activity, cfg.distanceM)
             speaker.say("Get ready${if (baseline) " for your baseline test" else ""}. ${cfg.sets} intervals of $each.", interrupt = true)
         } else {
@@ -423,7 +468,10 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         Phase.GET_READY -> "Get ready · ${u.secondsLeft} s"
         Phase.WARMUP -> "Warm-up · ${mmss(u.secondsLeft)} left"
         Phase.WORK ->
-            if (u.machine) "Interval ${u.setNumber} of ${u.totalSets} · " + when {
+            if (u.zone2) "Zone 2 · ${mmss((u.intervalSec - u.setElapsedSec).coerceAtLeast(0))} left · " + when (u.zone2Side) {
+                -1 -> "too low"; 1 -> "too high"; 0 -> "in zone"; else -> "no heart rate"
+            }
+            else if (u.machine) "Interval ${u.setNumber} of ${u.totalSets} · " + when {
                 u.intervalSec > 0 -> "${mmss((u.intervalSec - u.setElapsedSec).coerceAtLeast(0))} left"
                 u.rowLive -> "${Units.distance(u.activity, u.rowMeters)} of ${Units.distance(u.activity, u.distanceM)}"
                 else -> mmss(u.setElapsedSec)
@@ -508,7 +556,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 if (left <= 0) startSet()
             }
 
-            Phase.WORK -> {
+            Phase.WORK -> if (zone2) zone2Tick(base, bpm) else {
                 if (bpm != null) setHr += bpm
                 // Rowing: show rower readings only while the rower is actually connected, so if it drops the
                 // screen goes back to the big INTERVAL DONE button (nothing else would end the interval).
@@ -571,6 +619,56 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * One second of zone 2: count time in / below / above the zone, and alert when heart rate has been out
+     * for [Z2_ALERT_AFTER_SEC] in a row (again every [Z2_REPEAT_SEC] while it stays out). "Too low" waits
+     * until heart rate has reached the zone once, or [Z2_LOW_GRACE_SEC], so the climb at the start doesn't nag.
+     */
+    private fun zone2Tick(base: WorkoutUi, bpm: Int?) {
+        if (bpm != null) setHr += bpm
+        val elapsed = base.setElapsedSec + 1
+        val side = when {
+            bpm == null -> null
+            bpm < cfg.zone2Low -> -1
+            bpm > cfg.zone2High -> 1
+            else -> 0
+        }
+        when (side) { -1 -> z2Below++; 1 -> z2Above++; 0 -> z2In++ }
+        if (side == 0) z2Reached = true
+        if (z2Quiet > 0) z2Quiet--
+        if (side == null || side == 0) {
+            if (side == 0 && z2Alerted) speaker.say("Back in zone 2.")
+            if (side == 0) z2Alerted = false
+            z2OutRun = 0
+        } else {
+            z2OutRun = if (side == z2LastSide) z2OutRun + 1 else 1
+            val lowAllowed = side == 1 || z2Reached || elapsed >= Z2_LOW_GRACE_SEC
+            // A new alert when it's been out long enough, or a reminder if it stays out; switching sides alerts afresh.
+            if (lowAllowed && z2OutRun >= Z2_ALERT_AFTER_SEC && (z2Quiet <= 0 || z2OutRun == Z2_ALERT_AFTER_SEC)) {
+                if (side < 0) {
+                    speaker.zoneLow()
+                    speaker.say("Too low, $bpm. Speed up.")
+                } else {
+                    speaker.zoneHigh()
+                    speaker.say("Too high, $bpm. Slow down.")
+                }
+                z2Alerted = true
+                z2Quiet = Z2_REPEAT_SEC
+            }
+        }
+        if (side != null) z2LastSide = side
+        _ui.value = base.copy(
+            setElapsedSec = elapsed,
+            zone2Side = side,
+            zone2InSec = z2In,
+            zone2OutSec = z2Below + z2Above,
+        )
+        val left = cfg.intervalSec - elapsed
+        if (left == 60 && cfg.intervalSec > 120) speaker.say("One minute left.")
+        if (left in 1..3) speaker.beepShort()
+        if (left <= 0) endSet()
+    }
+
     private fun startSet() {
         waitingForTarget = false
         closeRecoveryForLastSet()
@@ -604,7 +702,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         detector.armed = cfg.autoCount && detector.isRunning
         speaker.beepLong()
         val word = if (machine) "interval" else "set"
-        if (cfg.activity == Activity.RUN) {
+        if (zone2) {
+            speaker.say("Zone 2. Stay between ${cfg.zone2Low} and ${cfg.zone2High}. Go!")
+        } else if (cfg.activity == Activity.RUN) {
             // Tell him the treadmill speed to set for the run.
             val sp = if (cfg.speedTenthsMph > 0) " Speed ${spokenSpeed(cfg.speedTenthsMph)}." else ""
             speaker.say((if (number == cfg.sets && cfg.sets > 1) "Last run." else "Run $number.") + "$sp Go!")
@@ -670,6 +770,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     fun endSet() {
         val u = _ui.value
         if (u.phase != Phase.WORK) return
+        if (zone2) {
+            // One steady session: no rest or recovery check, straight to the summary.
+            _ui.value = u.copy(completedSets = u.completedSets + currentSetResult(u))
+            speaker.threeLeft()
+            finish()
+            return
+        }
         detector.armed = false
         val now = SystemClock.elapsedRealtime()
         val target = targetHr()
@@ -809,7 +916,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     /** "End workout" button. Saves whatever was done, or discards if nothing was. */
     fun endWorkout() {
         val u = _ui.value
-        if (u.phase == Phase.WORK && u.reps > 0) {
+        if (u.phase == Phase.WORK && (u.reps > 0 || (zone2 && u.setElapsedSec > 0))) {
             _ui.value = u.copy(completedSets = u.completedSets + currentSetResult(u))
         }
         if (_ui.value.completedSets.isEmpty()) cancel() else finish()
@@ -856,6 +963,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             inclineTenths = cfg.inclineTenths,
             walkSpeedTenthsMph = cfg.walkSpeedTenthsMph,
             warmupSec = cfg.warmupSec,
+            zone2LowBpm = cfg.zone2Low,
+            zone2HighBpm = cfg.zone2High,
+            zone2InSec = z2In,
+            zone2BelowSec = z2Below,
+            zone2AboveSec = z2Above,
         )
         sessionStore.save(session)
         _sessions.value = sessionStore.load()
@@ -867,6 +979,15 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         val cal = if (valid.isEmpty()) "" else " ${calories.roundToInt()} calories."
         val rec = if (avgToTarget != null) " Average time to $target, ${spokenTime(avgToTarget.roundToInt())}." else ""
         waitingForTarget = false
+        if (zone2) {
+            val pct = session.zone2Pct?.let { " $it percent in zone 2." } ?: ""
+            // Delayed so it doesn't talk over the bell.
+            viewModelScope.launch {
+                delay(Speaker.BELL_MS + 150L)
+                speaker.say("Done. ${spokenTime(session.sets.sumOf { it.durationSec })} of zone 2.$pct$cal How hard was it? Rate it on screen.", interrupt = true)
+            }
+            return
+        }
         val what = if (machine && session.totalMeters == 0) "${session.sets.size} intervals."
         else if (machine) "${Units.spokenDistance(cfg.activity, session.totalMeters)} in ${session.sets.size} intervals."
         else "${session.totalReps} slams in ${session.sets.size} sets."
@@ -936,6 +1057,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         private const val NO_HR_GIVE_UP_SEC = 15
         private const val ALARM_REPEAT_SEC = 15
         private const val ALARM_RESET_BPM = 5
+        private const val Z2_ALERT_AFTER_SEC = 10
+        private const val Z2_REPEAT_SEC = 30
+        private const val Z2_LOW_GRACE_SEC = 120
         /** A missed final slam comes within a few seconds of the one before it. */
         private const val MISSED_SLAM_WINDOW_MS = 4_000L
     }

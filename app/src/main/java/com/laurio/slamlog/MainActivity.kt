@@ -44,6 +44,7 @@ import com.laurio.slamlog.ui.SlamTheme
 import com.laurio.slamlog.ui.SummaryScreen
 import com.laurio.slamlog.ui.TrendsScreen
 import com.laurio.slamlog.ui.WorkoutScreen
+import com.laurio.slamlog.ui.Zone2Screen
 import com.laurio.slamlog.workout.Phase
 import com.laurio.slamlog.workout.WorkoutViewModel
 
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** START is the first screen (strap + workout choice); HOME is the Slam Ball screen. */
-private enum class Screen { START, HOME, ROWING, RUN, ROWER_TEST, ROW_TRENDS, WORKOUT, SUMMARY, HISTORY, TRENDS, SETTINGS, ABOUT_YOU, BASELINE, BASELINE_SETTINGS, BASELINE_TRENDS }
+private enum class Screen { START, HOME, ROWING, RUN, ZONE2, ROWER_TEST, ROW_TRENDS, WORKOUT, SUMMARY, HISTORY, TRENDS, SETTINGS, ABOUT_YOU, BASELINE, BASELINE_SETTINGS, BASELINE_TRENDS }
 
 private fun neededPermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= 31) {
@@ -139,6 +140,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 onSlamBall = { screen = Screen.HOME },
                 onRowing = { screen = Screen.ROWING },
                 onRun = { screen = Screen.RUN },
+                onZone2 = { screen = Screen.ZONE2 },
                 onAboutYou = { aboutBack = Screen.START; screen = Screen.ABOUT_YOU },
             )
             Screen.HOME -> HomeScreen(
@@ -170,6 +172,13 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 onBaseline = { baselineActivity = Activity.RUN; screen = Screen.BASELINE },
                 onBack = { screen = Screen.START },
             )
+            Screen.ZONE2 -> Zone2Screen(
+                vm = vm,
+                onStart = { workoutFrom = Screen.ZONE2; vm.startZone2(); screen = Screen.WORKOUT },
+                onOpen = { shown = it; summaryBack = Screen.ZONE2; screen = Screen.SUMMARY },
+                onHistory = { historyBack = Screen.ZONE2; screen = Screen.HISTORY },
+                onBack = { screen = Screen.START },
+            )
             Screen.ROWER_TEST -> {
                 val tread = machineActivity == Activity.RUN
                 RowerTestScreen(vm, onBack = { screen = if (tread) Screen.RUN else Screen.ROWING }, treadmill = tread)
@@ -199,15 +208,15 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
             }
             Screen.HISTORY -> {
                 // Each workout has its own history, picked by the screen History was opened from.
-                val act = when (historyBack) { Screen.ROWING -> Activity.ROW; Screen.RUN -> Activity.RUN; else -> Activity.SLAM }
+                val act = when (historyBack) { Screen.ROWING -> Activity.ROW; Screen.RUN -> Activity.RUN; Screen.ZONE2 -> Activity.ZONE2; else -> Activity.SLAM }
                 val list = sessions.filter { it.activity == act }
                 HistoryScreen(
                     sessions = list,
                     onOpen = { shown = it; summaryBack = Screen.HISTORY; screen = Screen.SUMMARY },
-                    onTrends = if (act.isMachine) ({ machineActivity = act; rowTrendsBack = Screen.HISTORY; screen = Screen.ROW_TRENDS })
+                    onTrends = if (act == Activity.ZONE2) null else if (act.isMachine) ({ machineActivity = act; rowTrendsBack = Screen.HISTORY; screen = Screen.ROW_TRENDS })
                     else ({ trendsBack = Screen.HISTORY; screen = Screen.TRENDS }),
                     onExport = { vm.exportCsvFile(list) },
-                    title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY" },
+                    title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY"; Activity.ZONE2 -> "ZONE 2 HISTORY" },
                     onBack = { screen = historyBack },
                 )
             }
@@ -228,7 +237,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
             Screen.BASELINE -> {
                 val act = baselineActivity
                 // The workout screen the baseline belongs to.
-                val home = when (act) { Activity.SLAM -> Screen.HOME; Activity.ROW -> Screen.ROWING; Activity.RUN -> Screen.RUN }
+                val home = when (act) { Activity.SLAM -> Screen.HOME; Activity.ROW -> Screen.ROWING; Activity.RUN -> Screen.RUN; Activity.ZONE2 -> Screen.ZONE2 }
                 BaselineScreen(
                     vm,
                     onStartBaseline = {

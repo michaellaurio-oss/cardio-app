@@ -70,6 +70,13 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 - Warm-up (machines only): `UserSettings.rowWarmupSec`/`runWarmupSec`, `MachineBaseline.warmupSec` →
   `WorkoutConfig.warmupSec` → `Session.warmupSec`. `Phase.WARMUP` sits between GET_READY and the first `startSet()`
   (`startWarmup()`; GET_READY skips its 3-2-1 beeps when a warm-up follows). Baselines match on warm-up.
+- Zone 2 (`Activity.ZONE2`, not `isMachine`): `Zone2Screen`, `startZone2()`, settings `UserSettings.zone2*`
+  (`zone2LowBpm`/`zone2HighBpm` 0 = auto 60–70% of max HR via `zone2Low`/`zone2High`; `zone2Sec`; `zone2WarmupSec`).
+  One "set" (`sets = 1`, `WorkoutConfig.intervalSec` = length, `zone2Low/High`), optional warm-up, then
+  `zone2Tick()`: counts in/below/above, alerts after 10 s out (`Speaker.zoneLow/zoneHigh` + speech, repeat 30 s,
+  "too low" waits until the zone is reached or 2 min), "Back in zone 2". `endSet()` goes straight to `finish()`
+  (no rest or recovery check). Saved as `Session.zone2LowBpm/HighBpm/InSec/BelowSec/AboveSec`, `zone2Pct`.
+  No baselines or trends for zone 2.
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
   average of the previous 3, under 2% = "about the same". Power per heartbeat = `avgWatts / avgHr`.
   Reuses `TrendChart`/`Choice`/`Legend` (internal in TrendsScreen.kt) and `HalfTable`.

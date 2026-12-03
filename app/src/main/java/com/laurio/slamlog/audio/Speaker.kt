@@ -178,6 +178,58 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
         }.getOrNull()
     }
 
+    /** Zone 2 alerts: heart rate too low (two rising notes) or too high (two falling notes). */
+    fun zoneLow() = playTrack(zoneLowTrack)
+    fun zoneHigh() = playTrack(zoneHighTrack)
+
+    private fun playTrack(track: AudioTrack?) {
+        if (track == null) return play(ToneGenerator.TONE_PROP_BEEP2, 300)
+        markBusy(TWO_TONE_MS + 100L)
+        runCatching {
+            track.stop()
+            track.reloadStaticData()
+            track.play()
+        }
+    }
+
+    private val zoneLowTrack: AudioTrack? = twoTone(660.0, 990.0)
+    private val zoneHighTrack: AudioTrack? = twoTone(990.0, 660.0)
+
+    /** Two short soft-edged notes, [f1] then [f2] (Hz), about [TWO_TONE_MS] in all. */
+    private fun twoTone(f1: Double, f2: Double): AudioTrack? = runCatching {
+        val rate = 44_100
+        val note = rate * 220 / 1000
+        val gap = rate * 60 / 1000
+        val pcm = ShortArray(note * 2 + gap)
+        for ((k, f) in listOf(f1, f2).withIndex()) {
+            val start = k * (note + gap)
+            for (i in 0 until note) {
+                val env = minOf(1.0, i / (rate * 0.01), (note - i) / (rate * 0.04))
+                val t = i / rate.toDouble()
+                val v = env * (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(4 * Math.PI * f * t)) / 1.25
+                pcm[start + i] = (v * 0.9 * Short.MAX_VALUE).toInt().toShort()
+            }
+        }
+        AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(rate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(pcm.size * 2)
+            .build()
+            .also { it.write(pcm, 0, pcm.size) }
+    }.getOrNull()
+
     /** Quiet click when a rep is counted. */
     fun tick() = play(ToneGenerator.TONE_DTMF_5, 50)
 
@@ -201,6 +253,8 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
         tone?.release()
         bell?.release()
         klaxonTrack?.release()
+        zoneLowTrack?.release()
+        zoneHighTrack?.release()
     }
 
     companion object {
@@ -208,5 +262,6 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
         const val STRIKE_GAP_MS = 190
         const val BELL_MS = (STRIKES - 1) * STRIKE_GAP_MS + 420
         const val KLAXON_RATE = 44_100
+        const val TWO_TONE_MS = 500
     }
 }

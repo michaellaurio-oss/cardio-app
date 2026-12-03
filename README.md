@@ -1,9 +1,10 @@
 # Cardio Log
 
-An Android app for slam ball, rowing machine and treadmill walk/run workouts, built around a Bluetooth
+An Android app for slam ball, rowing machine, treadmill walk/run and zone 2 workouts, built around a Bluetooth
 chest strap (COOSPO H808S, or any strap that uses the standard Bluetooth Heart Rate service). For slam
 ball it counts slams by listening through the microphone; for rowing it runs your intervals and reads
-the rower over Bluetooth; for walk/run it runs run and walk intervals and calls out the treadmill speeds.
+the rower over Bluetooth; for walk/run it runs run and walk intervals and calls out the treadmill speeds;
+for zone 2 it alerts you whenever your heart rate drifts below or above the zone.
 Every workout coaches with voice and beeps, and tracks how fast your heart rate recovers after each set
 or interval. (It started as "Slam Log".)
 
@@ -137,6 +138,22 @@ every couple of weeks so recovery can be compared fairly while training changes.
 run time or distance, run and walk speed, incline, walk, target), the same "is my recovery improving?"
 verdict, and the same Baseline trends screen (test vs. test). Only tests that match the current
 baseline settings are compared; finished baseline tests are locked by default.
+
+## Zone 2
+
+**ZONE 2** on the first screen is one steady session (any exercise: rower, treadmill, bike) that keeps
+your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
+limits. Choose the time (default 45 min, 5-minute steps up to 3 hours) and a warm-up (default 5 min;
+no alerts during it).
+
+- After the warm-up, if heart rate stays **below** the zone for 10 seconds you hear two rising notes and
+  "Too low, 112. Speed up."; **above** it, two falling notes and "Too high, 131. Slow down." The alert
+  repeats every 30 seconds while you're out, and you hear "Back in zone 2" when you return.
+- "Too low" waits until you've reached the zone once (or 2 minutes), so the climb at the start is quiet.
+- The screen shows the time left, a big IN ZONE 2 / TOO LOW / TOO HIGH banner in green, blue or orange,
+  a bar with your heart rate against the zone, and time in the zone so far.
+- The summary shows the percent of time in zone 2, and time in, below and above it. Zone 2 workouts have
+  their own history and are in the CSV export.
 
 ## Everything else
 

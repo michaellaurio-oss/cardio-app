@@ -68,7 +68,12 @@ fun HistoryScreen(
                     Label("All time")
                     Row {
                         Stat("workouts", "${sessions.size}", Modifier.weight(1f))
-                        if (sessions.all { it.isRun }) {
+                        if (sessions.all { it.isZone2 }) {
+                            Stat("hours", "%.1f".format(sessions.sumOf { z -> z.sets.sumOf { it.durationSec } } / 3600.0), Modifier.weight(1f), color = Mint)
+                            val inZ = sessions.sumOf { it.zone2InSec }
+                            val all = sessions.sumOf { it.zone2InSec + it.zone2BelowSec + it.zone2AboveSec }
+                            Stat("in zone", if (all > 0) "${(100.0 * inZ / all).roundToInt()}%" else "—", Modifier.weight(1f))
+                        } else if (sessions.all { it.isRun }) {
                             Stat("miles", "%.1f".format(sessions.sumOf { it.totalMeters } / Units.METERS_PER_MILE), Modifier.weight(1f), color = Orange)
                             Stat("intervals", "%,d".format(sessions.sumOf { it.sets.size }), Modifier.weight(1f))
                         } else if (sessions.all { it.isRow }) {
@@ -109,7 +114,7 @@ fun HistoryScreen(
                 Row {
                     Column(Modifier.weight(1f)) {
                         val tags = listOfNotNull(
-                            if (s.isRun) "WALK/RUN" else if (s.isRow) "ROWING" else if (s.baseline) "BASELINE TEST" else "SLAM BALL",
+                            if (s.isZone2) "ZONE 2" else if (s.isRun) "WALK/RUN" else if (s.isRow) "ROWING" else if (s.baseline) "BASELINE TEST" else "SLAM BALL",
                             if (s.isMachine && s.baseline) "BASELINE TEST" else null,
                             if (s.isLocked) "LOCKED" else null,
                         )
@@ -117,7 +122,9 @@ fun HistoryScreen(
                             Text(tags.joinToString(" · "), color = Sky, fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelMedium)
                         }
-                        if (s.isMachine) {
+                        if (s.isZone2) {
+                            Text(s.shape + (s.zone2Pct?.let { " · $it% in zone" } ?: ""))
+                        } else if (s.isMachine) {
                             val pace = s.avgPace?.let { " · ${mmss(it.roundToInt())}${s.paceUnit}" } ?: ""
                             Text("${Units.distance(s.activity, s.totalMeters)} · ${s.shape}$pace")
                         } else {

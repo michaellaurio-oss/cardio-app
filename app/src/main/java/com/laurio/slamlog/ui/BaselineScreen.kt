@@ -62,7 +62,7 @@ fun BaselineScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(when (activity) { Activity.SLAM -> "BASELINE"; Activity.ROW -> "ROWING BASELINE"; Activity.RUN -> "WALK/RUN BASELINE" },
+            Text(when (activity) { Activity.SLAM -> "BASELINE"; Activity.ROW -> "ROWING BASELINE"; Activity.RUN -> "WALK/RUN BASELINE"; Activity.ZONE2 -> "BASELINE" },
                 fontSize = 26.sp, fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("Back") }

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +49,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
     // "row" here means any machine workout (rowing or walk/run): intervals instead of slam sets.
     val row = session.isMachine
     val run = session.isRun
+    val z2 = session.isZone2
     val unit = if (row) "interval" else "set"
 
     Column(
@@ -58,10 +60,10 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column {
-            Text(if (run) "WALK / RUN" else if (row) "ROWING" else "WORKOUT", fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            Text(if (z2) "ZONE 2" else if (run) "WALK / RUN" else if (row) "ROWING" else "WORKOUT", fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
             Text(dateFmt.format(Date(session.startMillis)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                (if (run) "Walk/run${if (session.baseline) " baseline test" else ""} · "
+                (if (z2) "Zone 2 · " else if (run) "Walk/run${if (session.baseline) " baseline test" else ""} · "
                 else if (row) "Rowing${if (session.baseline) " baseline test" else ""} · " else if (session.baseline) "Baseline test · " else "Training · ") + session.shape +
                     if (!session.completed) " · ended early" else "",
                 color = if (session.baseline) Sky else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -103,7 +105,36 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             }
         }
 
-        if (row) SectionCard {
+        if (z2) SectionCard {
+            val pct = session.zone2Pct
+            Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+                Text(pct?.let { "$it%" } ?: "—", fontSize = 56.sp, fontWeight = FontWeight.Black, color = Mint)
+                Text("  in zone 2 (${session.zone2LowBpm}–${session.zone2HighBpm} bpm)", Modifier.padding(bottom = 10.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row {
+                Stat("in zone", mmss(session.zone2InSec), Modifier.weight(1f), color = Mint)
+                Stat("too low", mmss(session.zone2BelowSec), Modifier.weight(1f), color = Sky)
+                Stat("too high", mmss(session.zone2AboveSec), Modifier.weight(1f), color = Orange)
+            }
+            Row {
+                Stat("zone 2 time", mmss(session.sets.sumOf { it.durationSec }), Modifier.weight(1f))
+                Stat("total time", mmss(session.durationSec), Modifier.weight(1f))
+                Stat("calories", if (hasHr) "${session.calories.roundToInt()}" else "—", Modifier.weight(1f))
+            }
+            if (hasHr) {
+                Row {
+                    Stat("avg HR", "${session.sets.firstOrNull()?.avgHr?.takeIf { it > 0 } ?: session.avgHr}", Modifier.weight(1f))
+                    Stat("max HR", "${session.maxHr}", Modifier.weight(1f), color = zoneColor(5))
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+            Text(
+                "Counted after the warm-up, over the seconds with a heart rate reading. Avg HR is for the zone 2 part.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (row) SectionCard {
             Row {
                 if (run) Stat("miles", "%.2f".format(session.totalMeters / Units.METERS_PER_MILE), Modifier.weight(1f), color = Orange)
                 else Stat("meters", "%,d".format(session.totalMeters), Modifier.weight(1f), color = Orange)
@@ -165,7 +196,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             }
         }
 
-        SectionCard {
+        if (!z2) SectionCard {
             Label(if (row) "Intervals" else "Sets")
             Row {
                 Header(if (row) "#" else "Set", 0.6f)
@@ -202,7 +233,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
         }
 
         Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Done") }
-        TextButton(onClick = { onToggleBaseline(!session.baseline) }, modifier = Modifier.fillMaxWidth()) {
+        if (!z2) TextButton(onClick = { onToggleBaseline(!session.baseline) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (session.baseline) "Don't count this as a baseline test" else "Count this as a baseline test")
         }
         SwitchRow(

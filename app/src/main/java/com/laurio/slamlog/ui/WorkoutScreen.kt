@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -86,7 +88,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     val (phaseText, phaseColor) = when (ui.phase) {
         Phase.GET_READY -> "GET READY" to Amber
         Phase.WARMUP -> "WARM-UP" to Amber
-        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM" }) to Orange
+        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.ZONE2 -> "ZONE 2" }) to (if (ui.zone2) zone2Color(ui.zone2Side) else Orange)
         Phase.REST -> "REST" to Mint
         Phase.RECOVERY -> "RECOVERY CHECK" to Sky
         else -> "" to MaterialTheme.colorScheme.onSurface
@@ -104,7 +106,10 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             Text(phaseText, color = phaseColor, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             Text(mmss(ui.elapsedSec), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(
+        if (ui.zone2) Text(
+            "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
+            style = MaterialTheme.typography.titleMedium,
+        ) else Text(
             (if (ui.baseline) "Baseline test · " else "") +
                 (if (ui.machine) "Interval" else "Set").let { w ->
                     if (ui.setNumber == 0) "$w 1 of ${ui.totalSets} up next" else "$w ${ui.setNumber} of ${ui.totalSets}"
@@ -118,6 +123,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         Box {
         SectionCard {
             when {
+                ui.phase == Phase.WORK && ui.zone2 -> Zone2Live(ui, bpm)
                 ui.phase == Phase.WORK && ui.machine && ui.intervalSec > 0 -> {
                     // By time: time left is the big number; it ends by itself.
                     Text(mmss((ui.intervalSec - ui.setElapsedSec).coerceAtLeast(0)), Modifier.fillMaxWidth(),
@@ -171,7 +177,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                         Text(mmss(ui.secondsLeft), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                             fontSize = 96.sp, fontWeight = FontWeight.Black, color = phaseColor)
                         if (ui.phase == Phase.WARMUP) {
-                            Text("warm-up left · then ${if (ui.activity == Activity.RUN) "run" else "interval"} 1",
+                            Text(if (ui.zone2) "warm-up left · then zone 2 alerts start"
+                                else "warm-up left · then ${if (ui.activity == Activity.RUN) "run" else "interval"} 1",
                                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -237,7 +244,11 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 
         // ---- Controls ----
         when (ui.phase) {
-            Phase.WORK -> if (ui.machine && (ui.rowLive || ui.intervalSec > 0)) {
+            Phase.WORK -> if (ui.zone2) {
+                OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text("Finish zone 2 now and save")
+                }
+            } else if (ui.machine && (ui.rowLive || ui.intervalSec > 0)) {
                 // The rower ends the interval; this is just a way out.
                 OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("End interval now")
@@ -268,7 +279,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 }
             }
             Phase.WARMUP -> OutlinedButton(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text("End warm-up, start interval 1")
+                Text(if (ui.zone2) "End warm-up, start zone 2" else "End warm-up, start interval 1")
             }
             Phase.GET_READY -> Button(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text("Start now")
@@ -280,7 +291,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         }
 
         // ---- Finished sets ----
-        if (ui.completedSets.isNotEmpty()) {
+        if (ui.completedSets.isNotEmpty() && !ui.zone2) {
             SectionCard {
                 Label(if (ui.machine) "Intervals done" else "Sets done")
                 ui.completedSets.forEach { s ->
@@ -311,7 +322,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     }
 
     if (confirmEnd) {
-        val anything = ui.completedSets.isNotEmpty() || (ui.phase == Phase.WORK && ui.reps > 0)
+        val anything = ui.completedSets.isNotEmpty() || (ui.phase == Phase.WORK && (ui.reps > 0 || (ui.zone2 && ui.setElapsedSec > 0)))
         AlertDialog(
             onDismissRequest = { confirmEnd = false },
             title = { Text("End workout?") },
@@ -337,6 +348,73 @@ private fun MachineStats(ui: WorkoutUi) {
             Stat("pace /500", ui.paceSec?.let { mmss(it) } ?: "—", Modifier.weight(1f), color = Sky)
             Stat("strokes/min", ui.spm?.let { "${it.roundToInt()}" } ?: "—", Modifier.weight(1f))
             Stat("watts", ui.watts?.let { "$it" } ?: "—", Modifier.weight(1f))
+        }
+    }
+}
+
+/** Zone 2 colors: blue when heart rate is too low, green in the zone, orange too high, grey without a reading. */
+internal fun zone2Color(side: Int?): Color = when (side) {
+    -1 -> Sky
+    0 -> Mint
+    1 -> Orange
+    else -> Color(0xFF9CA3AF)
+}
+
+/** Zone 2 during the session: time left, where heart rate is against the zone, and time in the zone so far. */
+@Composable
+private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
+    Text(mmss((ui.intervalSec - ui.setElapsedSec).coerceAtLeast(0)), Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center, fontSize = 96.sp, fontWeight = FontWeight.Black, color = zone2Color(ui.zone2Side))
+    Text("time left", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val (status, hint) = when (ui.zone2Side) {
+        -1 -> "TOO LOW" to "Below ${ui.zone2Low}: speed up a little"
+        1 -> "TOO HIGH" to "Above ${ui.zone2High}: ease off"
+        0 -> "IN ZONE 2" to "${ui.zone2Low}–${ui.zone2High} bpm"
+        else -> "NO HEART RATE" to "Check the strap"
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .background(zone2Color(ui.zone2Side).copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(status + (if (bpm != null) " · $bpm" else ""), fontSize = 28.sp, fontWeight = FontWeight.Black,
+                color = zone2Color(ui.zone2Side))
+            Text(hint, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+    // Low / zone / high bar with a marker at the current heart rate.
+    Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
+    val total = ui.zone2InSec + ui.zone2OutSec
+    Row(Modifier.padding(top = 4.dp)) {
+        Stat("in zone", mmss(ui.zone2InSec), Modifier.weight(1f), color = Mint)
+        Stat("in zone %", if (total > 0) "${(100.0 * ui.zone2InSec / total).roundToInt()}%" else "—", Modifier.weight(1f))
+        Stat("elapsed", mmss(ui.setElapsedSec), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun Zone2Bar(low: Int, high: Int, bpm: Int?) {
+    // The bar spans 20 bpm either side of the zone.
+    val from = low - 20
+    val to = high + 20
+    val frac = { v: Int -> ((v - from).toFloat() / (to - from)).coerceIn(0f, 1f) }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp).padding(top = 8.dp)) {
+        val h = size.height
+        val y = h / 2
+        val x1 = size.width * frac(low)
+        val x2 = size.width * frac(high)
+        drawRect(Sky.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(0f, y - 5f),
+            size = androidx.compose.ui.geometry.Size(x1, 10f))
+        drawRect(Mint, topLeft = androidx.compose.ui.geometry.Offset(x1, y - 5f),
+            size = androidx.compose.ui.geometry.Size(x2 - x1, 10f))
+        drawRect(Orange.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(x2, y - 5f),
+            size = androidx.compose.ui.geometry.Size(size.width - x2, 10f))
+        if (bpm != null) {
+            val x = size.width * frac(bpm)
+            drawCircle(Color.White, radius = h / 2.6f, center = androidx.compose.ui.geometry.Offset(x, y))
         }
     }
 }

@@ -4,13 +4,14 @@ import org.json.JSONArray
 import java.time.LocalDate
 import java.time.Period
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** Which kind of workout a session is. Stored by [key] in saved workouts. */
 enum class Activity(val key: String) {
-    SLAM("slam"), ROW("row"), RUN("run");
+    SLAM("slam"), ROW("row"), RUN("run"), ZONE2("zone2");
 
-    /** Rowing and walk/run are interval workouts on a machine (no reps, no mic). */
-    val isMachine: Boolean get() = this != SLAM
+    /** Rowing and walk/run are interval workouts on a machine (no reps, no mic). Zone 2 is one steady session. */
+    val isMachine: Boolean get() = this == ROW || this == RUN
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: SLAM
@@ -121,6 +122,9 @@ data class WorkoutConfig(
     val walkSpeedTenthsMph: Int = 0,
     /** Rowing / walk-run: warm-up before the first interval, seconds (0 = none). Not saved here. */
     val warmupSec: Int = 0,
+    /** Zone 2: the heart rate limits for the alerts. Not saved here. */
+    val zone2Low: Int = 0,
+    val zone2High: Int = 0,
 ) {
     /**
      * Seconds after which an interval ends on the clock: the set time, or for walk/run by distance the time
@@ -200,6 +204,14 @@ data class UserSettings(
     /** Baseline tests for rowing and walk/run (slam ball's are the baseline* fields above). */
     val rowBaseline: MachineBaseline = MachineBaseline.ROW_DEFAULT,
     val runBaseline: MachineBaseline = MachineBaseline.RUN_DEFAULT,
+    // ---- Zone 2: one steady session, with alerts when heart rate leaves the zone ----
+    /** Zone limits in bpm; 0 = from max heart rate (60% and 70%, the app's zone 2). */
+    val zone2LowBpm: Int = 0,
+    val zone2HighBpm: Int = 0,
+    /** Length of the zone 2 part, seconds (after the warm-up). */
+    val zone2Sec: Int = 45 * 60,
+    /** Warm-up before the alerts start, seconds (0 = none). */
+    val zone2WarmupSec: Int = 5 * 60,
 ) {
     val birthday: LocalDate?
         get() = birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -219,6 +231,10 @@ data class UserSettings(
 
     /** The recovery target a baseline test of [a] is timed to. */
     fun baselineTarget(a: Activity): Int = if (a == Activity.SLAM) baselineTargetHr else machineBaseline(a).targetHr
+
+    /** Zone 2 limits in use: the ones entered, else 60%–70% of max heart rate. */
+    val zone2Low: Int get() = if (zone2LowBpm > 0) zone2LowBpm else Math.ceil(maxHr * 0.6).toInt()
+    val zone2High: Int get() = if (zone2HighBpm > 0) zone2HighBpm else (maxHr * 0.7).toInt()
 
     /** Heart rate that sets off the alarm. */
     val alarmBpm: Int get() = if (hrAlarmBpm > 0) hrAlarmBpm else maxHr
@@ -329,11 +345,24 @@ data class Session(
     val walkSpeedTenthsMph: Int = 0,
     /** Rowing / walk-run: warm-up before the first interval, seconds (0 = none). */
     val warmupSec: Int = 0,
+    /** Zone 2: the limits used, and seconds in, below and above the zone after the warm-up (0 for other workouts). */
+    val zone2LowBpm: Int = 0,
+    val zone2HighBpm: Int = 0,
+    val zone2InSec: Int = 0,
+    val zone2BelowSec: Int = 0,
+    val zone2AboveSec: Int = 0,
 ) {
     val totalReps: Int get() = sets.sumOf { it.reps }
 
     val isRow: Boolean get() = activity == Activity.ROW
     val isRun: Boolean get() = activity == Activity.RUN
+    val isZone2: Boolean get() = activity == Activity.ZONE2
+
+    /** Zone 2: share of the timed part (with a heart rate reading) spent inside the zone, 0–100; null without readings. */
+    val zone2Pct: Int? get() {
+        val total = zone2InSec + zone2BelowSec + zone2AboveSec
+        return if (isZone2 && total > 0) (100.0 * zone2InSec / total).roundToInt() else null
+    }
 
     /** Rowing or walk/run: interval workouts on a machine. */
     val isMachine: Boolean get() = activity.isMachine
@@ -386,6 +415,8 @@ data class Session(
                 (if (speedTenthsMph > 0) " mph" else "") +
                 (if (inclineTenths > 0) " · %.1f%% incline".format(inclineTenths / 10.0) else "")
             Activity.SLAM -> "$n × $targetReps · $ballWeightLbs lb"
+            Activity.ZONE2 -> "%d:%02d".format(intervalSec / 60, intervalSec % 60) +
+                (if (zone2LowBpm > 0) " · $zone2LowBpm–$zone2HighBpm bpm" else "")
         } + if (warmupSec > 0) " · %d:%02d warm-up".format(warmupSec / 60, warmupSec % 60) else ""
     }
 
@@ -443,6 +474,11 @@ data class Session(
         .put("inclineTenths", inclineTenths)
         .put("walkSpeedTenthsMph", walkSpeedTenthsMph)
         .put("warmupSec", warmupSec)
+        .put("zone2LowBpm", zone2LowBpm)
+        .put("zone2HighBpm", zone2HighBpm)
+        .put("zone2InSec", zone2InSec)
+        .put("zone2BelowSec", zone2BelowSec)
+        .put("zone2AboveSec", zone2AboveSec)
 
     companion object {
         fun fromJson(o: JSONObject): Session {
@@ -475,6 +511,11 @@ data class Session(
                 inclineTenths = o.optInt("inclineTenths", 0),
                 walkSpeedTenthsMph = o.optInt("walkSpeedTenthsMph", 0),
                 warmupSec = o.optInt("warmupSec", 0),
+                zone2LowBpm = o.optInt("zone2LowBpm", 0),
+                zone2HighBpm = o.optInt("zone2HighBpm", 0),
+                zone2InSec = o.optInt("zone2InSec", 0),
+                zone2BelowSec = o.optInt("zone2BelowSec", 0),
+                zone2AboveSec = o.optInt("zone2AboveSec", 0),
             )
         }
     }

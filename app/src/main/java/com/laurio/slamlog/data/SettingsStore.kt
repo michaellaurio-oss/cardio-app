@@ -48,6 +48,10 @@ class SettingsStore(context: Context) {
         runWarmupSec = p.getInt("runWarmupSec", 0),
         rowBaseline = MachineBaseline.fromJson(p.getString("rowBaseline", null), MachineBaseline.ROW_DEFAULT),
         runBaseline = MachineBaseline.fromJson(p.getString("runBaseline", null), MachineBaseline.RUN_DEFAULT),
+        zone2LowBpm = p.getInt("zone2LowBpm", 0),
+        zone2HighBpm = p.getInt("zone2HighBpm", 0),
+        zone2Sec = p.getInt("zone2Sec", 45 * 60),
+        zone2WarmupSec = p.getInt("zone2WarmupSec", 5 * 60),
     )
 
     fun saveSettings(s: UserSettings) {
@@ -94,6 +98,10 @@ class SettingsStore(context: Context) {
             .putInt("runWarmupSec", s.runWarmupSec)
             .putString("rowBaseline", s.rowBaseline.toJson().toString())
             .putString("runBaseline", s.runBaseline.toJson().toString())
+            .putInt("zone2LowBpm", s.zone2LowBpm)
+            .putInt("zone2HighBpm", s.zone2HighBpm)
+            .putInt("zone2Sec", s.zone2Sec)
+            .putInt("zone2WarmupSec", s.zone2WarmupSec)
             .apply()
     }
 
