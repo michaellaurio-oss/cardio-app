@@ -99,14 +99,11 @@ fun Zone2Screen(
             Stepper("Zone 2 time", mmss(s.zone2Sec),
                 onMinus = { set { it.copy(zone2Sec = (it.zone2Sec - 5 * 60).coerceAtLeast(5 * 60)) } },
                 onPlus = { set { it.copy(zone2Sec = (it.zone2Sec + 5 * 60).coerceAtMost(180 * 60)) } })
-            Stepper("Warm-up", if (s.zone2WarmupSec == 0) "Off" else mmss(s.zone2WarmupSec),
-                onMinus = { set { it.copy(zone2WarmupSec = (it.zone2WarmupSec - 60).coerceAtLeast(0)) } },
-                onPlus = { set { it.copy(zone2WarmupSec = (it.zone2WarmupSec + 60).coerceAtMost(30 * 60)) } })
             Text(
-                "After the warm-up, if your heart rate stays below ${s.zone2Low} or above ${s.zone2High} for 10 seconds, " +
-                    "you hear two rising notes and \"Too low, speed up\", or two falling notes and \"Too high, slow down\", " +
-                    "repeated every 30 seconds until you're back in the zone. \"Too low\" waits until you've first reached " +
-                    "the zone (or 2 minutes), so the climb at the start doesn't set it off. Rowing, treadmill, bike: any " +
+                "After you press Start, the timer waits until your heart rate reaches ${s.zone2Low}, then runs for the " +
+                    "zone 2 time. From then on, if your heart rate stays below ${s.zone2Low} or above ${s.zone2High} for " +
+                    "10 seconds, you hear two rising notes and \"Too low, speed up\", or two falling notes and \"Too high, " +
+                    "slow down\", repeated every 30 seconds until you're back in the zone. Rowing, treadmill, bike: any " +
                     "steady exercise works.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

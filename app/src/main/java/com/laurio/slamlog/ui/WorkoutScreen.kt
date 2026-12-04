@@ -177,8 +177,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                         Text(mmss(ui.secondsLeft), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                             fontSize = 96.sp, fontWeight = FontWeight.Black, color = phaseColor)
                         if (ui.phase == Phase.WARMUP) {
-                            Text(if (ui.zone2) "warm-up left · then zone 2 alerts start"
-                                else "warm-up left · then ${if (ui.activity == Activity.RUN) "run" else "interval"} 1",
+                            Text("warm-up left · then ${if (ui.activity == Activity.RUN) "run" else "interval"} 1",
                                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -244,7 +243,9 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 
         // ---- Controls ----
         when (ui.phase) {
-            Phase.WORK -> if (ui.zone2) {
+            Phase.WORK -> if (ui.zone2 && ui.zone2Waiting) {
+                Unit // nothing to finish yet; End workout below cancels
+            } else if (ui.zone2) {
                 OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("Finish zone 2 now and save")
                 }
@@ -279,7 +280,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 }
             }
             Phase.WARMUP -> OutlinedButton(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text(if (ui.zone2) "End warm-up, start zone 2" else "End warm-up, start interval 1")
+                Text("End warm-up, start interval 1")
             }
             Phase.GET_READY -> Button(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text("Start now")
@@ -363,6 +364,33 @@ internal fun zone2Color(side: Int?): Color = when (side) {
 /** Zone 2 during the session: time left, where heart rate is against the zone, and time in the zone so far. */
 @Composable
 private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
+    if (ui.zone2Waiting) {
+        // Before the zone is reached: the timer hasn't started.
+        Text(mmss(ui.intervalSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 96.sp,
+            fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("starts when you reach ${ui.zone2Low} bpm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .background(zone2Color(ui.zone2Side).copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                .padding(12.dp),
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (ui.zone2Side == 1) "TOO HIGH" + (if (bpm != null) " · $bpm" else "") else "GETTING TO ZONE 2" +
+                    (if (bpm != null) " · $bpm" else ""), fontSize = 24.sp, fontWeight = FontWeight.Black,
+                    color = zone2Color(ui.zone2Side), textAlign = TextAlign.Center)
+                Text(when {
+                    bpm == null -> "No heart rate: check the strap"
+                    ui.zone2Side == 1 -> "Ease off to ${ui.zone2High} or below to start"
+                    else -> "${(ui.zone2Low - bpm).coerceAtLeast(0)} bpm to go"
+                }, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
+        return
+    }
     Text(mmss((ui.intervalSec - ui.setElapsedSec).coerceAtLeast(0)), Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center, fontSize = 96.sp, fontWeight = FontWeight.Black, color = zone2Color(ui.zone2Side))
     Text("time left", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)

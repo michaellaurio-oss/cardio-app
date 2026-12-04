@@ -143,13 +143,13 @@ baseline settings are compared; finished baseline tests are locked by default.
 
 **ZONE 2** on the first screen is one steady session (any exercise: rower, treadmill, bike) that keeps
 your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
-limits. Choose the time (default 45 min, 5-minute steps up to 3 hours) and a warm-up (default 5 min;
-no alerts during it).
+limits. Choose the time (default 45 min, 5-minute steps up to 3 hours).
 
-- After the warm-up, if heart rate stays **below** the zone for 10 seconds you hear two rising notes and
+- After you press Start, the timer waits until your heart rate reaches the zone ("Zone 2. Timer started"),
+  so warming up doesn't count. While you climb there are no alerts (only "too high" if you overshoot).
+- Once the timer runs, if heart rate stays **below** the zone for 10 seconds you hear two rising notes and
   "Too low, 112. Speed up."; **above** it, two falling notes and "Too high, 131. Slow down." The alert
   repeats every 30 seconds while you're out, and you hear "Back in zone 2" when you return.
-- "Too low" waits until you've reached the zone once (or 2 minutes), so the climb at the start is quiet.
 - The screen shows the time left, a big IN ZONE 2 / TOO LOW / TOO HIGH banner in green, blue or orange,
   a bar with your heart rate against the zone, and time in the zone so far.
 - The summary shows the percent of time in zone 2, and time in, below and above it. Zone 2 workouts have

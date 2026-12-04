@@ -84,6 +84,8 @@ data class WorkoutUi(
     val zone2InSec: Int = 0,
     val zone2OutSec: Int = 0,
     val zone2Side: Int? = null,
+    /** Zone 2: heart rate hasn't reached the zone yet, so the timer hasn't started. */
+    val zone2Waiting: Boolean = false,
 ) {
     val zone2: Boolean get() = activity == Activity.ZONE2
 }
@@ -175,7 +177,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     /** Seconds until an out-of-zone alert may repeat; and whether one was given since last in the zone. */
     private var z2Quiet = 0
     private var z2Alerted = false
-    /** Heart rate has been up in the zone at least once (the "too low" alert waits for it, or for 2 minutes). */
+    /** Heart rate has reached the zone: the timer and the counts start then. */
     private var z2Reached = false
 
     init {
@@ -369,7 +371,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** Start a zone 2 session: warm-up, then the set time with alerts whenever heart rate leaves the zone. */
+    /** Start a zone 2 session: the timer starts when heart rate reaches the zone, then alerts whenever it leaves. */
     fun startZone2() {
         val s = _settings.value
         startWorkout(
@@ -380,7 +382,6 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 autoCount = false,
                 activity = Activity.ZONE2,
                 intervalSec = s.zone2Sec,
-                warmupSec = s.zone2WarmupSec,
                 zone2Low = s.zone2Low,
                 zone2High = s.zone2High,
             ),
@@ -468,7 +469,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         Phase.GET_READY -> "Get ready · ${u.secondsLeft} s"
         Phase.WARMUP -> "Warm-up · ${mmss(u.secondsLeft)} left"
         Phase.WORK ->
-            if (u.zone2) "Zone 2 · ${mmss((u.intervalSec - u.setElapsedSec).coerceAtLeast(0))} left · " + when (u.zone2Side) {
+            if (u.zone2 && u.zone2Waiting) "Zone 2 · timer starts at ${u.zone2Low} bpm"
+            else if (u.zone2) "Zone 2 · ${mmss((u.intervalSec - u.setElapsedSec).coerceAtLeast(0))} left · " + when (u.zone2Side) {
                 -1 -> "too low"; 1 -> "too high"; 0 -> "in zone"; else -> "no heart rate"
             }
             else if (u.machine) "Interval ${u.setNumber} of ${u.totalSets} · " + when {
@@ -620,31 +622,50 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * One second of zone 2: count time in / below / above the zone, and alert when heart rate has been out
-     * for [Z2_ALERT_AFTER_SEC] in a row (again every [Z2_REPEAT_SEC] while it stays out). "Too low" waits
-     * until heart rate has reached the zone once, or [Z2_LOW_GRACE_SEC], so the climb at the start doesn't nag.
+     * One second of zone 2. Until heart rate first reaches the zone the timer waits (only "too high" can
+     * alert then). After that: count time in / below / above the zone, and alert when heart rate has been
+     * out for [Z2_ALERT_AFTER_SEC] in a row (again every [Z2_REPEAT_SEC] while it stays out).
      */
     private fun zone2Tick(base: WorkoutUi, bpm: Int?) {
-        if (bpm != null) setHr += bpm
-        val elapsed = base.setElapsedSec + 1
         val side = when {
             bpm == null -> null
             bpm < cfg.zone2Low -> -1
             bpm > cfg.zone2High -> 1
             else -> 0
         }
-        when (side) { -1 -> z2Below++; 1 -> z2Above++; 0 -> z2In++ }
-        if (side == 0) z2Reached = true
+        if (!z2Reached && side == 0) {
+            z2Reached = true
+            z2Alerted = false
+            speaker.beepLong()
+            speaker.say("Zone 2. Timer started.")
+        }
         if (z2Quiet > 0) z2Quiet--
+        if (!z2Reached) {
+            // Still climbing (or coming down): no timer, no counts, and only "too high" alerts.
+            if (side == 1) {
+                z2OutRun = if (z2LastSide == 1) z2OutRun + 1 else 1
+                if (z2OutRun >= Z2_ALERT_AFTER_SEC && (z2Quiet <= 0 || z2OutRun == Z2_ALERT_AFTER_SEC)) {
+                    speaker.zoneHigh()
+                    speaker.say("Too high, $bpm. Slow down.")
+                    z2Alerted = true
+                    z2Quiet = Z2_REPEAT_SEC
+                }
+            } else z2OutRun = 0
+            if (side != null) z2LastSide = side
+            _ui.value = base.copy(zone2Side = side, zone2Waiting = true)
+            return
+        }
+        if (bpm != null) setHr += bpm
+        val elapsed = base.setElapsedSec + 1
+        when (side) { -1 -> z2Below++; 1 -> z2Above++; 0 -> z2In++ }
         if (side == null || side == 0) {
             if (side == 0 && z2Alerted) speaker.say("Back in zone 2.")
             if (side == 0) z2Alerted = false
             z2OutRun = 0
         } else {
             z2OutRun = if (side == z2LastSide) z2OutRun + 1 else 1
-            val lowAllowed = side == 1 || z2Reached || elapsed >= Z2_LOW_GRACE_SEC
             // A new alert when it's been out long enough, or a reminder if it stays out; switching sides alerts afresh.
-            if (lowAllowed && z2OutRun >= Z2_ALERT_AFTER_SEC && (z2Quiet <= 0 || z2OutRun == Z2_ALERT_AFTER_SEC)) {
+            if (z2OutRun >= Z2_ALERT_AFTER_SEC && (z2Quiet <= 0 || z2OutRun == Z2_ALERT_AFTER_SEC)) {
                 if (side < 0) {
                     speaker.zoneLow()
                     speaker.say("Too low, $bpm. Speed up.")
@@ -660,6 +681,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = base.copy(
             setElapsedSec = elapsed,
             zone2Side = side,
+            zone2Waiting = false,
             zone2InSec = z2In,
             zone2OutSec = z2Below + z2Above,
         )
@@ -695,6 +717,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             sinceSlamSec = 0,
             timeToTarget = null,
             holding = false,
+            zone2Waiting = zone2,
         )
         lastMicRepAt = 0L
         lastTapAt = 0L
@@ -703,7 +726,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         speaker.beepLong()
         val word = if (machine) "interval" else "set"
         if (zone2) {
-            speaker.say("Zone 2. Stay between ${cfg.zone2Low} and ${cfg.zone2High}. Go!")
+            speaker.say("Go! The timer starts when you reach ${cfg.zone2Low}.")
         } else if (cfg.activity == Activity.RUN) {
             // Tell him the treadmill speed to set for the run.
             val sp = if (cfg.speedTenthsMph > 0) " Speed ${spokenSpeed(cfg.speedTenthsMph)}." else ""
@@ -1059,7 +1082,6 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         private const val ALARM_RESET_BPM = 5
         private const val Z2_ALERT_AFTER_SEC = 10
         private const val Z2_REPEAT_SEC = 30
-        private const val Z2_LOW_GRACE_SEC = 120
         /** A missed final slam comes within a few seconds of the one before it. */
         private const val MISSED_SLAM_WINDOW_MS = 4_000L
     }
