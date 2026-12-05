@@ -191,7 +191,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 HrChart(session.hrSamples, maxHr)
             }
             SectionCard {
-                Label("Time in zones")
+                Label(if (z2) "Time in zones (after the timer started)" else "Time in zones")
                 ZoneBars(session.zoneSec)
             }
         }

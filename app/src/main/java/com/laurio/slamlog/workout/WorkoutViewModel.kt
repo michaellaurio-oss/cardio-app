@@ -531,8 +531,10 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
         hrSamples += bpm ?: 0
         checkHrAlarm(bpm, s)
+        // Zone 2: the zone chart covers only the timed part, not the climb before the timer starts.
+        val countZones = !zone2 || (u.phase == Phase.WORK && z2Reached)
+        if (bpm != null && countZones) zoneSec[Physiology.zone(bpm, s.maxHr)]++
         if (bpm != null) {
-            zoneSec[Physiology.zone(bpm, s.maxHr)]++
             calories += Physiology.kcalPerSecond(bpm, s)
         }
         val base = u.copy(elapsedSec = u.elapsedSec + 1, calories = calories)
@@ -627,6 +629,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
      * out for [Z2_ALERT_AFTER_SEC] in a row (again every [Z2_REPEAT_SEC] while it stays out).
      */
     private fun zone2Tick(base: WorkoutUi, bpm: Int?) {
+        // Strap not sending: say so after Z2_NO_HR_SEC, and again every minute.
+        noHrSec = if (bpm == null) noHrSec + 1 else 0
+        if (noHrSec == Z2_NO_HR_SEC || (noHrSec > Z2_NO_HR_SEC && (noHrSec - Z2_NO_HR_SEC) % 60 == 0)) {
+            speaker.say("No heart rate. Check the strap.")
+        }
         val side = when {
             bpm == null -> null
             bpm < cfg.zone2Low -> -1
@@ -646,7 +653,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 z2OutRun = if (z2LastSide == 1) z2OutRun + 1 else 1
                 if (z2OutRun >= Z2_ALERT_AFTER_SEC && (z2Quiet <= 0 || z2OutRun == Z2_ALERT_AFTER_SEC)) {
                     speaker.zoneHigh()
-                    speaker.say("Too high, $bpm. Slow down.")
+                    sayAfterTones("Too high, $bpm. Slow down.")
                     z2Alerted = true
                     z2Quiet = Z2_REPEAT_SEC
                 }
@@ -668,10 +675,10 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             if (z2OutRun >= Z2_ALERT_AFTER_SEC && (z2Quiet <= 0 || z2OutRun == Z2_ALERT_AFTER_SEC)) {
                 if (side < 0) {
                     speaker.zoneLow()
-                    speaker.say("Too low, $bpm. Speed up.")
+                    sayAfterTones("Too low, $bpm. Speed up.")
                 } else {
                     speaker.zoneHigh()
-                    speaker.say("Too high, $bpm. Slow down.")
+                    sayAfterTones("Too high, $bpm. Slow down.")
                 }
                 z2Alerted = true
                 z2Quiet = Z2_REPEAT_SEC
@@ -689,6 +696,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         if (left == 60 && cfg.intervalSec > 120) speaker.say("One minute left.")
         if (left in 1..3) speaker.beepShort()
         if (left <= 0) endSet()
+    }
+
+    /** Speak once the zone 2 alert notes have played, so the voice doesn't talk over them. */
+    private fun sayAfterTones(text: String) {
+        viewModelScope.launch { delay(Speaker.TWO_TONE_MS + 100L); speaker.say(text) }
     }
 
     private fun startSet() {
@@ -1082,6 +1094,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         private const val ALARM_RESET_BPM = 5
         private const val Z2_ALERT_AFTER_SEC = 10
         private const val Z2_REPEAT_SEC = 30
+        private const val Z2_NO_HR_SEC = 15
         /** A missed final slam comes within a few seconds of the one before it. */
         private const val MISSED_SLAM_WINDOW_MS = 4_000L
     }

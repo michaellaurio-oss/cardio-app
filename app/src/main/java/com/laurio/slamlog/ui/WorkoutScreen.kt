@@ -209,7 +209,18 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         SectionCard {
             val current = bpm
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (current != null) {
+                if (current != null && ui.zone2 && ui.zone2Low > 0) {
+                    // Zone 2: judged by this session's limits, not the standard zones (they can differ).
+                    val side = if (current < ui.zone2Low) -1 else if (current > ui.zone2High) 1 else 0
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("$current", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = zone2Color(side))
+                            Text(" bpm", modifier = Modifier.padding(bottom = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(when (side) { -1 -> "Below zone 2"; 1 -> "Above zone 2"; else -> "In zone 2" } +
+                            " · ${(100.0 * current / settings.maxHr).roundToInt()}% of max", color = zone2Color(side))
+                    }
+                } else if (current != null) {
                     val zone = Physiology.zone(current, settings.maxHr)
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.Bottom) {

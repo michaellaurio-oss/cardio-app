@@ -150,6 +150,7 @@ limits. Choose the time (default 45 min, 5-minute steps up to 3 hours).
 - Once the timer runs, if heart rate stays **below** the zone for 10 seconds you hear two rising notes and
   "Too low, 112. Speed up."; **above** it, two falling notes and "Too high, 131. Slow down." The alert
   repeats every 30 seconds while you're out, and you hear "Back in zone 2" when you return.
+- If the strap stops sending for 15 seconds you hear "No heart rate. Check the strap" (again each minute).
 - The screen shows the time left, a big IN ZONE 2 / TOO LOW / TOO HIGH banner in green, blue or orange,
   a bar with your heart rate against the zone, and time in the zone so far.
 - The summary shows the percent of time in zone 2, and time in, below and above it. Zone 2 workouts have
