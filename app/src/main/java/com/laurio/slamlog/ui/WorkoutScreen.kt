@@ -447,20 +447,21 @@ private fun Zone2Bar(low: Int, high: Int, bpm: Int?) {
     val from = low - 20
     val to = high + 20
     val frac = { v: Int -> ((v - from).toFloat() / (to - from)).coerceIn(0f, 1f) }
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp).padding(top = 8.dp)) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp)) {
         val h = size.height
         val y = h / 2
         val x1 = size.width * frac(low)
         val x2 = size.width * frac(high)
-        drawRect(Sky.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(0f, y - 5f),
-            size = androidx.compose.ui.geometry.Size(x1, 10f))
-        drawRect(Mint, topLeft = androidx.compose.ui.geometry.Offset(x1, y - 5f),
-            size = androidx.compose.ui.geometry.Size(x2 - x1, 10f))
-        drawRect(Orange.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(x2, y - 5f),
-            size = androidx.compose.ui.geometry.Size(size.width - x2, 10f))
+        drawRect(Sky, topLeft = androidx.compose.ui.geometry.Offset(0f, y - 8f),
+            size = androidx.compose.ui.geometry.Size(x1, 16f))
+        drawRect(Mint, topLeft = androidx.compose.ui.geometry.Offset(x1, y - 8f),
+            size = androidx.compose.ui.geometry.Size(x2 - x1, 16f))
+        drawRect(Orange, topLeft = androidx.compose.ui.geometry.Offset(x2, y - 8f),
+            size = androidx.compose.ui.geometry.Size(size.width - x2, 16f))
         if (bpm != null) {
             val x = size.width * frac(bpm)
-            drawCircle(Color.White, radius = h / 2.6f, center = androidx.compose.ui.geometry.Offset(x, y))
+            drawCircle(Color.Black, radius = h / 2.4f, center = androidx.compose.ui.geometry.Offset(x, y))
+            drawCircle(Color.White, radius = h / 3.2f, center = androidx.compose.ui.geometry.Offset(x, y))
         }
     }
 }

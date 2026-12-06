@@ -189,7 +189,15 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
         if (hasHr) {
             SectionCard {
                 Label("Heart rate")
-                HrChart(session.hrSamples, maxHr)
+                if (z2 && session.zone2LowBpm > 0) {
+                    HrChart(session.hrSamples, maxHr, zone2 = session.zone2LowBpm to session.zone2HighBpm)
+                    // Legend for the three bands.
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                        Text("■ above ${session.zone2HighBpm}", color = Orange, style = MaterialTheme.typography.bodySmall)
+                        Text("■ zone 2", color = Mint, style = MaterialTheme.typography.bodySmall)
+                        Text("■ below ${session.zone2LowBpm}", color = Sky, style = MaterialTheme.typography.bodySmall)
+                    }
+                } else HrChart(session.hrSamples, maxHr)
             }
             SectionCard {
                 Label(if (z2) "Time in zones (after the timer started)" else "Time in zones")

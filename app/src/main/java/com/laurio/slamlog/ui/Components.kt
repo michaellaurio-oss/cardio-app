@@ -108,7 +108,11 @@ fun LevelBar(level: Float, modifier: Modifier = Modifier, color: Color = Materia
 
 /** Heart rate over the workout, drawn over colored zone bands. */
 @Composable
-fun HrChart(samples: List<Int>, maxHr: Int, modifier: Modifier = Modifier) {
+/**
+ * Heart rate over the workout, on the standard zone bands. With [zone2] (low to high bpm) it shows three
+ * strong bands instead, below / in / above that zone 2, with lines at the limits.
+ */
+fun HrChart(samples: List<Int>, maxHr: Int, modifier: Modifier = Modifier, zone2: Pair<Int, Int>? = null) {
     val line = MaterialTheme.colorScheme.onSurface
     Canvas(
         modifier
@@ -117,11 +121,21 @@ fun HrChart(samples: List<Int>, maxHr: Int, modifier: Modifier = Modifier) {
     ) {
         val valid = samples.filter { it > 0 }
         if (valid.size < 2 || samples.size < 2) return@Canvas
-        val lo = (valid.min() - 10).coerceAtLeast(40).toFloat()
-        val hi = maxOf(valid.max() + 10, (maxHr * 0.6f).toInt()).toFloat()
+        // Zone 2: keep both limits on the chart, with some room around them.
+        val lo = minOf(valid.min() - 10, zone2?.let { it.first - 10 } ?: Int.MAX_VALUE).coerceAtLeast(40).toFloat()
+        val hi = maxOf(valid.max() + 10, (maxHr * 0.6f).toInt(), zone2?.let { it.second + 10 } ?: 0).toFloat()
         fun y(v: Float) = size.height * (1f - (v - lo) / (hi - lo))
 
-        for (z in 1..5) {
+        if (zone2 != null) {
+            val yLow = y(zone2.first.toFloat()).coerceIn(0f, size.height)
+            val yHigh = y(zone2.second.toFloat()).coerceIn(0f, size.height)
+            drawRect(Orange.copy(alpha = 0.30f), Offset(0f, 0f), Size(size.width, yHigh))
+            drawRect(Mint.copy(alpha = 0.38f), Offset(0f, yHigh), Size(size.width, yLow - yHigh))
+            drawRect(Sky.copy(alpha = 0.30f), Offset(0f, yLow), Size(size.width, size.height - yLow))
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+            drawLine(Mint, Offset(0f, yHigh), Offset(size.width, yHigh), strokeWidth = 2.dp.toPx(), pathEffect = dash)
+            drawLine(Mint, Offset(0f, yLow), Offset(size.width, yLow), strokeWidth = 2.dp.toPx(), pathEffect = dash)
+        } else for (z in 1..5) {
             val bottom = maxHr * (0.4f + 0.1f * z)
             val top = if (z == 5) hi else maxHr * (0.5f + 0.1f * z)
             val yTop = y(top).coerceIn(0f, size.height)
