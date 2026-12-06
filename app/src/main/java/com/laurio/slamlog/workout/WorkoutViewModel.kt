@@ -371,7 +371,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** Start a zone 2 session: the timer starts when heart rate reaches the zone, then alerts whenever it leaves. */
+    /** Start a zone 2 session: the clock counts up only while heart rate is in the zone, to the set time. */
     fun startZone2() {
         val s = _settings.value
         startWorkout(
@@ -469,8 +469,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         Phase.GET_READY -> "Get ready · ${u.secondsLeft} s"
         Phase.WARMUP -> "Warm-up · ${mmss(u.secondsLeft)} left"
         Phase.WORK ->
-            if (u.zone2 && u.zone2Waiting) "Zone 2 · timer starts at ${u.zone2Low} bpm"
-            else if (u.zone2) "Zone 2 · ${mmss((u.intervalSec - u.setElapsedSec).coerceAtLeast(0))} left · " + when (u.zone2Side) {
+            if (u.zone2 && u.zone2Waiting) "Zone 2 · clock starts at ${u.zone2Low} bpm"
+            else if (u.zone2) "Zone 2 · ${mmss(u.zone2InSec)} of ${mmss(u.intervalSec)} · " + when (u.zone2Side) {
                 -1 -> "too low"; 1 -> "too high"; 0 -> "in zone"; else -> "no heart rate"
             }
             else if (u.machine) "Interval ${u.setNumber} of ${u.totalSets} · " + when {
@@ -644,7 +644,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             z2Reached = true
             z2Alerted = false
             speaker.beepLong()
-            speaker.say("Zone 2. Timer started.")
+            speaker.say("Zone 2. Clock running.")
         }
         if (z2Quiet > 0) z2Quiet--
         if (!z2Reached) {
@@ -692,10 +692,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2InSec = z2In,
             zone2OutSec = z2Below + z2Above,
         )
-        val left = cfg.intervalSec - elapsed
-        if (left == 60 && cfg.intervalSec > 120) speaker.say("One minute left.")
-        if (left in 1..3) speaker.beepShort()
-        if (left <= 0) endSet()
+        // The clock is time in the zone: it only moves (and only counts down to the end) while in zone 2.
+        if (side == 0) {
+            val left = cfg.intervalSec - z2In
+            if (left == 60 && cfg.intervalSec > 120) speaker.say("One minute to go.")
+            if (left in 1..3) speaker.beepShort()
+            if (left <= 0) endSet()
+        }
     }
 
     /** Speak once the zone 2 alert notes have played, so the voice doesn't talk over them. */
@@ -738,7 +741,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         speaker.beepLong()
         val word = if (machine) "interval" else "set"
         if (zone2) {
-            speaker.say("Go! The timer starts when you reach ${cfg.zone2Low}.")
+            speaker.say("Go! The clock only runs in zone 2, from ${cfg.zone2Low}.")
         } else if (cfg.activity == Activity.RUN) {
             // Tell him the treadmill speed to set for the run.
             val sp = if (cfg.speedTenthsMph > 0) " Speed ${spokenSpeed(cfg.speedTenthsMph)}." else ""

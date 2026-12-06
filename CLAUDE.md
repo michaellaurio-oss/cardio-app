@@ -73,8 +73,9 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 - Zone 2 (`Activity.ZONE2`, not `isMachine`): `Zone2Screen`, `startZone2()`, settings `UserSettings.zone2*`
   (`zone2LowBpm`/`zone2HighBpm` 0 = auto 60–70% of max HR via `zone2Low`/`zone2High`; `zone2Sec`; `zone2WarmupSec`
   is unused: Michael wanted no warm-up). One "set" (`sets = 1`, `WorkoutConfig.intervalSec` = length,
-  `zone2Low/High`). `zone2Tick()`: the timer waits (`WorkoutUi.zone2Waiting`, only "too high" alerts) until HR first
-  reaches the zone, then counts in/below/above and alerts after 10 s out (`Speaker.zoneLow/zoneHigh` + speech,
+  `zone2Low/High`). `zone2Tick()`: the goal is time IN the zone: the clock counts up `z2In` (`WorkoutUi.zone2InSec`) and
+  `endSet()` when it reaches `intervalSec`; out of zone it pauses. Before HR first reaches the zone
+  (`WorkoutUi.zone2Waiting`) only "too high" alerts; after, it counts in/below/above and alerts after 10 s out (`Speaker.zoneLow/zoneHigh` + speech,
   repeat 30 s), "Back in zone 2". `endSet()` goes straight to `finish()`
   (no rest or recovery check). Saved as `Session.zone2LowBpm/HighBpm/InSec/BelowSec/AboveSec`, `zone2Pct`.
   No baselines or trends for zone 2.

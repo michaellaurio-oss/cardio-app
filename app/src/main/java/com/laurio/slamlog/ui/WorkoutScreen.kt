@@ -372,14 +372,14 @@ internal fun zone2Color(side: Int?): Color = when (side) {
     else -> Color(0xFF9CA3AF)
 }
 
-/** Zone 2 during the session: time left, where heart rate is against the zone, and time in the zone so far. */
+/** Zone 2 during the session: time in the zone counting up to the goal, and where heart rate is against the zone. */
 @Composable
 private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
     if (ui.zone2Waiting) {
-        // Before the zone is reached: the timer hasn't started.
-        Text(mmss(ui.intervalSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 96.sp,
+        // Before the zone is reached: the clock hasn't moved.
+        Text("0:00", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 96.sp,
             fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("starts when you reach ${ui.zone2Low} bpm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+        Text("of ${mmss(ui.intervalSec)} · starts when you reach ${ui.zone2Low} bpm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(
             Modifier
@@ -402,12 +402,19 @@ private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
         Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
         return
     }
-    Text(mmss((ui.intervalSec - ui.setElapsedSec).coerceAtLeast(0)), Modifier.fillMaxWidth(),
+    Text(mmss(ui.zone2InSec), Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center, fontSize = 96.sp, fontWeight = FontWeight.Black, color = zone2Color(ui.zone2Side))
-    Text("time left", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("of ${mmss(ui.intervalSec)} in zone 2" + if (ui.zone2Side != 0) " · paused" else "",
+        Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Progress toward the goal.
+    androidx.compose.material3.LinearProgressIndicator(
+        progress = { (ui.zone2InSec.toFloat() / ui.intervalSec.coerceAtLeast(1)).coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
+        color = Mint,
+    )
     val (status, hint) = when (ui.zone2Side) {
-        -1 -> "TOO LOW" to "Below ${ui.zone2Low}: speed up a little"
-        1 -> "TOO HIGH" to "Above ${ui.zone2High}: ease off"
+        -1 -> "TOO LOW" to "Below ${ui.zone2Low}: speed up a little (clock paused)"
+        1 -> "TOO HIGH" to "Above ${ui.zone2High}: ease off (clock paused)"
         0 -> "IN ZONE 2" to "${ui.zone2Low}–${ui.zone2High} bpm"
         else -> "NO HEART RATE" to "Check the strap"
     }
@@ -428,7 +435,7 @@ private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
     Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
     val total = ui.zone2InSec + ui.zone2OutSec
     Row(Modifier.padding(top = 4.dp)) {
-        Stat("in zone", mmss(ui.zone2InSec), Modifier.weight(1f), color = Mint)
+        Stat("to go", mmss((ui.intervalSec - ui.zone2InSec).coerceAtLeast(0)), Modifier.weight(1f), color = Mint)
         Stat("in zone %", if (total > 0) "${(100.0 * ui.zone2InSec / total).roundToInt()}%" else "—", Modifier.weight(1f))
         Stat("elapsed", mmss(ui.setElapsedSec), Modifier.weight(1f))
     }

@@ -118,7 +118,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 Stat("too high", mmss(session.zone2AboveSec), Modifier.weight(1f), color = Orange)
             }
             Row {
-                Stat("zone 2 time", mmss(session.sets.sumOf { it.durationSec }), Modifier.weight(1f))
+                Stat("goal", mmss(session.intervalSec), Modifier.weight(1f))
                 Stat("total time", mmss(session.durationSec), Modifier.weight(1f))
                 Stat("calories", if (hasHr) "${session.calories.roundToInt()}" else "—", Modifier.weight(1f))
             }
@@ -130,7 +130,8 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 }
             }
             Text(
-                "Counted after the warm-up, over the seconds with a heart rate reading. Avg HR is for the zone 2 part.",
+                "Counted from when you first reached the zone, over the seconds with a heart rate reading. " +
+                    "The goal counts only time in the zone. Avg HR is from first reaching the zone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

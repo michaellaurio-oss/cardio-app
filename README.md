@@ -143,15 +143,17 @@ baseline settings are compared; finished baseline tests are locked by default.
 
 **ZONE 2** on the first screen is one steady session (any exercise: rower, treadmill, bike) that keeps
 your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
-limits. Choose the time (default 45 min, 5-minute steps up to 3 hours).
+limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours).
 
-- After you press Start, the timer waits until your heart rate reaches the zone ("Zone 2. Timer started"),
-  so warming up doesn't count. While you climb there are no alerts (only "too high" if you overshoot).
-- Once the timer runs, if heart rate stays **below** the zone for 10 seconds you hear two rising notes and
+- The clock counts **up**, and only while your heart rate is in the zone: time below or above it doesn't
+  count, and the clock shows "paused". The session ends when your time in zone 2 reaches the goal.
+- After you press Start the clock waits at 0:00 until your heart rate reaches the zone ("Zone 2. Clock
+  running"). While you climb there are no alerts (only "too high" if you overshoot).
+- Once you've reached the zone, if heart rate stays **below** the zone for 10 seconds you hear two rising notes and
   "Too low, 112. Speed up."; **above** it, two falling notes and "Too high, 131. Slow down." The alert
   repeats every 30 seconds while you're out, and you hear "Back in zone 2" when you return.
 - If the strap stops sending for 15 seconds you hear "No heart rate. Check the strap" (again each minute).
-- The screen shows the time left, a big IN ZONE 2 / TOO LOW / TOO HIGH banner in green, blue or orange,
+- The screen shows your time in zone 2 against the goal with a progress bar, a big IN ZONE 2 / TOO LOW / TOO HIGH banner in green, blue or orange,
   a bar with your heart rate against the zone, and time in the zone so far.
 - The summary shows the percent of time in zone 2, and time in, below and above it. Zone 2 workouts have
   their own history and are in the CSV export.

@@ -96,12 +96,12 @@ fun Zone2Screen(
 
         SectionCard {
             Label("Session")
-            Stepper("Zone 2 time", mmss(s.zone2Sec),
+            Stepper("Time in zone 2", mmss(s.zone2Sec),
                 onMinus = { set { it.copy(zone2Sec = (it.zone2Sec - 5 * 60).coerceAtLeast(5 * 60)) } },
                 onPlus = { set { it.copy(zone2Sec = (it.zone2Sec + 5 * 60).coerceAtMost(180 * 60)) } })
             Text(
-                "After you press Start, the timer waits until your heart rate reaches ${s.zone2Low}, then runs for the " +
-                    "zone 2 time. From then on, if your heart rate stays below ${s.zone2Low} or above ${s.zone2High} for " +
+                "The clock counts up only while your heart rate is in the zone, and the session ends when it reaches " +
+                    "the zone 2 time. Time below or above the zone doesn't count. Once you've reached the zone, if your heart rate stays below ${s.zone2Low} or above ${s.zone2High} for " +
                     "10 seconds, you hear two rising notes and \"Too low, speed up\", or two falling notes and \"Too high, " +
                     "slow down\", repeated every 30 seconds until you're back in the zone. Rowing, treadmill, bike: any " +
                     "steady exercise works.",
