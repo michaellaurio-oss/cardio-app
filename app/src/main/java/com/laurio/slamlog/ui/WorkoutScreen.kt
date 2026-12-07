@@ -290,7 +290,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         }
 
         // ---- Finished sets ----
-        if (ui.completedSets.isNotEmpty() && !ui.zone2) {
+        if (ui.completedSets.isNotEmpty() && !ui.zone2 && !landscape) {
             SectionCard {
                 Label(if (ui.machine) "Intervals done" else "Sets done")
                 ui.completedSets.forEach { s ->
@@ -372,15 +372,14 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 }
             }
         } else if (landscape) {
+            // Sideways: two columns that never scroll; if one is too tall it is shrunk to fit.
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) { mainPart() }
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) { sidePart() }
+                ShrinkToFit(Modifier.weight(1f).fillMaxHeight()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { mainPart() }
+                }
+                ShrinkToFit(Modifier.weight(1f).fillMaxHeight()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { sidePart() }
+                }
             }
         } else {
             mainPart()
@@ -545,6 +544,28 @@ private fun Zone2Bar(low: Int, high: Int, bpm: Int?) {
             val x = size.width * frac(bpm)
             drawCircle(Color.Black, radius = h / 2.4f, center = androidx.compose.ui.geometry.Offset(x, y))
             drawCircle(Color.White, radius = h / 3.2f, center = androidx.compose.ui.geometry.Offset(x, y))
+        }
+    }
+}
+
+/**
+ * Lays out [content] at full width with as much height as it wants; if that is taller than the space given,
+ * it is scaled down (from the top center) until it fits, so nothing has to scroll. Taps still land correctly.
+ */
+@Composable
+private fun ShrinkToFit(modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val placeable = measurables.first().measure(
+            constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity),
+        )
+        val maxH = constraints.maxHeight
+        val scale = if (placeable.height > maxH && placeable.height > 0) maxH.toFloat() / placeable.height else 1f
+        layout(constraints.maxWidth, maxH) {
+            placeable.placeWithLayer((constraints.maxWidth - placeable.width) / 2, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            }
         }
     }
 }

@@ -91,8 +91,9 @@ Single-activity Jetpack Compose app, no DI, no database library.
 - `MainActivity.kt`: screen enum + navigation, permission requests (Bluetooth scan/connect, mic).
   Rotation: only the WORKOUT screen rotates (AppRoot sets `requestedOrientation`: UNSPECIFIED there, PORTRAIT
   elsewhere; Michael doesn't want the setup screens in landscape). The manifest handles `configChanges` so the
-  activity is not recreated and nothing resets; `WorkoutScreen` splits into two scrolling columns in landscape
-  (`mainPart` / `sidePart`), except zone 2 during WORK: a fixed, non-scrolling layout (`Zone2ClockCard` sized to fit
+  activity is not recreated and nothing resets; `WorkoutScreen` splits into two columns in landscape
+  (`mainPart` / `sidePart`, each in `ShrinkToFit`: never scrolls, scales down if too tall; the finished-sets
+  card is portrait only), except zone 2 during WORK: a fixed, non-scrolling layout (`Zone2ClockCard` sized to fit
   on the left; `Zone2Status` + Finish/End workout side by side on the right; no heart rate card). Portrait zone 2
   uses `Zone2Live` = `Zone2Clock` + `Zone2Status`. The "Listening for slams" line shows for slam ball only.
 - `workout/WorkoutViewModel.kt`: the workout engine. A 1-second ticker drives phases
