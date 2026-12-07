@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import com.laurio.slamlog.workout.Phase
 import com.laurio.slamlog.workout.Physiology
 import com.laurio.slamlog.workout.WorkoutViewModel
@@ -224,8 +225,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         }
 
         // ---- Mic ----
-        // cfg is the saved slam ball setup; rowing never listens, so never show the mic there.
-        if (cfg.autoCount && !ui.machine) {
+        // cfg is the saved slam ball setup; only slam ball listens, so never show the mic for other workouts.
+        if (cfg.autoCount && ui.activity == Activity.SLAM) {
             val err = micError
             if (err != null) {
                 Text(err, color = MaterialTheme.colorScheme.error)
@@ -331,7 +332,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             Text(phaseText, color = phaseColor, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             Text(mmss(ui.elapsedSec), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (ui.zone2) Text(
+        if (ui.zone2 && landscape && ui.phase == Phase.WORK) Unit // shown at the top of the left column
+        else if (ui.zone2) Text(
             "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
             style = MaterialTheme.typography.titleMedium,
         ) else Text(
@@ -344,7 +346,32 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             color = if (ui.baseline) Sky else MaterialTheme.colorScheme.onSurface,
         )
 
-        if (landscape) {
+        if (landscape && ui.zone2 && ui.phase == Phase.WORK) {
+            // Zone 2 sideways: the clock fills the left; status and both buttons on the right. Nothing scrolls.
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
+                        style = MaterialTheme.typography.titleMedium)
+                    Zone2ClockCard(ui, Modifier.fillMaxWidth().weight(1f))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Zone2Status(ui, bpm)
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!ui.zone2Waiting) {
+                            OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.weight(1f).height(52.dp)) {
+                                Text("Finish zone 2 now and save", textAlign = TextAlign.Center)
+                            }
+                        }
+                        TextButton(
+                            onClick = { confirmEnd = true },
+                            modifier = Modifier.weight(1f).height(52.dp),
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) { Text("End workout") }
+                    }
+                }
+            }
+        } else if (landscape) {
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -400,19 +427,58 @@ internal fun zone2Color(side: Int?): Color = when (side) {
     else -> Color(0xFF9CA3AF)
 }
 
-/** Zone 2 during the session: time in the zone counting up to the goal, and where heart rate is against the zone. */
+/** Zone 2 during the session (portrait): the in-zone clock, then where heart rate is against the zone. */
 @Composable
-private fun Zone2Live(ui: WorkoutUi, bpm: Int?, big: androidx.compose.ui.unit.TextUnit) {
+private fun Zone2Live(ui: WorkoutUi, bpm: Int?, big: TextUnit) {
+    Zone2Clock(ui, big)
+    Zone2Status(ui, bpm)
+}
+
+/** Time in zone 2 counting up to the goal (0:00 until the zone is first reached), with a progress bar. */
+@Composable
+private fun Zone2Clock(ui: WorkoutUi, big: TextUnit) {
+    val color = if (ui.zone2Waiting) MaterialTheme.colorScheme.onSurfaceVariant else zone2Color(ui.zone2Side)
+    Text(if (ui.zone2Waiting) "0:00" else mmss(ui.zone2InSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+        fontSize = big, lineHeight = big, fontWeight = FontWeight.Black, color = color, maxLines = 1)
+    Text(
+        if (ui.zone2Waiting) "of ${mmss(ui.intervalSec)} · starts when you reach ${ui.zone2Low} bpm"
+        else "of ${mmss(ui.intervalSec)} in zone 2" + if (ui.zone2Side != 0) " · paused" else "",
+        Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    androidx.compose.material3.LinearProgressIndicator(
+        progress = { (ui.zone2InSec.toFloat() / ui.intervalSec.coerceAtLeast(1)).coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
+        color = Mint,
+    )
+}
+
+/** Landscape: the clock in a card that fills the space it's given, with the digits sized to fit. */
+@Composable
+private fun Zone2ClockCard(ui: WorkoutUi, modifier: Modifier) {
+    Box(
+        modifier
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Leave about 60 dp for the line and bar under the clock; "00:00" is about 3 font-sizes wide.
+            val byHeight = (maxHeight - 60.dp) * 0.95f
+            val byWidth = maxWidth / 3.1f
+            val size = with(LocalDensity.current) { minOf(byHeight, byWidth).coerceAtLeast(24.dp).toSp() }
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                Zone2Clock(ui, size)
+            }
+        }
+    }
+}
+
+/** The IN ZONE / TOO LOW / TOO HIGH banner, the zone bar, and to go · in zone % · elapsed. */
+@Composable
+private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
     if (ui.zone2Waiting) {
-        // Before the zone is reached: the clock hasn't moved.
-        Text("0:00", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = big,
-            fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("of ${mmss(ui.intervalSec)} · starts when you reach ${ui.zone2Low} bpm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp)
                 .background(zone2Color(ui.zone2Side).copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                 .padding(12.dp),
         ) {
@@ -430,16 +496,6 @@ private fun Zone2Live(ui: WorkoutUi, bpm: Int?, big: androidx.compose.ui.unit.Te
         Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
         return
     }
-    Text(mmss(ui.zone2InSec), Modifier.fillMaxWidth(),
-        textAlign = TextAlign.Center, fontSize = big, fontWeight = FontWeight.Black, color = zone2Color(ui.zone2Side))
-    Text("of ${mmss(ui.intervalSec)} in zone 2" + if (ui.zone2Side != 0) " · paused" else "",
-        Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    // Progress toward the goal.
-    androidx.compose.material3.LinearProgressIndicator(
-        progress = { (ui.zone2InSec.toFloat() / ui.intervalSec.coerceAtLeast(1)).coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
-        color = Mint,
-    )
     val (status, hint) = when (ui.zone2Side) {
         -1 -> "TOO LOW" to "Below ${ui.zone2Low}: speed up a little (clock paused)"
         1 -> "TOO HIGH" to "Above ${ui.zone2High}: ease off (clock paused)"
@@ -449,14 +505,13 @@ private fun Zone2Live(ui: WorkoutUi, bpm: Int?, big: androidx.compose.ui.unit.Te
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
             .background(zone2Color(ui.zone2Side).copy(alpha = 0.18f), RoundedCornerShape(12.dp))
             .padding(12.dp),
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(status + (if (bpm != null) " · $bpm" else ""), fontSize = 28.sp, fontWeight = FontWeight.Black,
                 color = zone2Color(ui.zone2Side))
-            Text(hint, color = MaterialTheme.colorScheme.onSurface)
+            Text(hint, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         }
     }
     // Low / zone / high bar with a marker at the current heart rate.

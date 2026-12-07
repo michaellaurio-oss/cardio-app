@@ -92,7 +92,9 @@ Single-activity Jetpack Compose app, no DI, no database library.
   Rotation: only the WORKOUT screen rotates (AppRoot sets `requestedOrientation`: UNSPECIFIED there, PORTRAIT
   elsewhere; Michael doesn't want the setup screens in landscape). The manifest handles `configChanges` so the
   activity is not recreated and nothing resets; `WorkoutScreen` splits into two scrolling columns in landscape
-  (`mainPart` / `sidePart`).
+  (`mainPart` / `sidePart`), except zone 2 during WORK: a fixed, non-scrolling layout (`Zone2ClockCard` sized to fit
+  on the left; `Zone2Status` + Finish/End workout side by side on the right; no heart rate card). Portrait zone 2
+  uses `Zone2Live` = `Zone2Clock` + `Zone2Status`. The "Listening for slams" line shows for slam ball only.
 - `workout/WorkoutViewModel.kt`: the workout engine. A 1-second ticker drives phases
   `GET_READY → WORK → REST … → RECOVERY → DONE`. Records HR samples, zones, calories, per-set
   results, 1-minute HR drop, and time-to-target. `startBaseline()` runs the fixed baseline config.

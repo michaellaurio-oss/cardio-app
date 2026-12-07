@@ -163,6 +163,8 @@ limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours)
 
 - **Landscape during a workout**: the workout screen turns with the phone (big number on the left, heart
   rate and buttons on the right) and turning mid-workout loses nothing. The other screens stay portrait.
+  Zone 2 sideways fits on one screen: the in-zone clock fills the left; the zone banner, zone bar, to go /
+  in zone % / elapsed and the Finish and End workout buttons are on the right.
 - **Rep-based sets**: choose sets, reps per set, rest and ball weight. The set ends itself at the target.
 - **Automatic rep counting** from the microphone, with +1 / −1 buttons to fix misses.
 - **Slam effects**: a flash, shockwave rings and flying debris behind the rep count on every slam,
