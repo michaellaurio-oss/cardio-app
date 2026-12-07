@@ -69,7 +69,7 @@ fun HistoryScreen(
                     Row {
                         Stat("workouts", "${sessions.size}", Modifier.weight(1f))
                         if (sessions.all { it.isZone2 }) {
-                            Stat("hours", "%.1f".format(sessions.sumOf { z -> z.sets.sumOf { it.durationSec } } / 3600.0), Modifier.weight(1f), color = Mint)
+                            Stat("hours in zone", "%.1f".format(sessions.sumOf { it.zone2InSec } / 3600.0), Modifier.weight(1f), color = Mint)
                             val inZ = sessions.sumOf { it.zone2InSec }
                             val all = sessions.sumOf { it.zone2InSec + it.zone2BelowSec + it.zone2AboveSec }
                             Stat("in zone", if (all > 0) "${(100.0 * inZ / all).roundToInt()}%" else "—", Modifier.weight(1f))

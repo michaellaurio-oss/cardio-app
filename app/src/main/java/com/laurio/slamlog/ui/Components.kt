@@ -106,12 +106,11 @@ fun LevelBar(level: Float, modifier: Modifier = Modifier, color: Color = Materia
     }
 }
 
-/** Heart rate over the workout, drawn over colored zone bands. */
-@Composable
 /**
  * Heart rate over the workout, on the standard zone bands. With [zone2] (low to high bpm) it shows three
  * strong bands instead, below / in / above that zone 2, with lines at the limits.
  */
+@Composable
 fun HrChart(samples: List<Int>, maxHr: Int, modifier: Modifier = Modifier, zone2: Pair<Int, Int>? = null) {
     val line = MaterialTheme.colorScheme.onSurface
     Canvas(

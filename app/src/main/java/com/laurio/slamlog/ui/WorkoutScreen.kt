@@ -98,17 +98,20 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         else -> "" to MaterialTheme.colorScheme.onSurface
     }
 
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Smaller big numbers in landscape so the rest of the left column fits the short screen.
+    val big = if (landscape) 72.sp else 96.sp
     // The big number (and slam burst); then heart rate, controls and sets. Side by side in landscape.
     val mainPart: @Composable ColumnScope.() -> Unit = {
         // ---- Big number, with the slam burst drawn over it ----
         Box {
         SectionCard {
             when {
-                ui.phase == Phase.WORK && ui.zone2 -> Zone2Live(ui, bpm)
+                ui.phase == Phase.WORK && ui.zone2 -> Zone2Live(ui, bpm, big)
                 ui.phase == Phase.WORK && ui.machine && ui.intervalSec > 0 -> {
                     // By time: time left is the big number; it ends by itself.
                     Text(mmss((ui.intervalSec - ui.setElapsedSec).coerceAtLeast(0)), Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center, fontSize = 96.sp, fontWeight = FontWeight.Black, color = Orange)
+                        textAlign = TextAlign.Center, fontSize = big, fontWeight = FontWeight.Black, color = Orange)
                     Text(if (ui.rowLive) "time left · ${Units.distance(ui.activity, ui.rowMeters)} this interval" else "time left",
                         Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.rowLive) MachineStats(ui)
@@ -118,14 +121,14 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                     val left = (ui.distanceM - ui.rowMeters).coerceAtLeast(0)
                     Text(if (ui.activity == Activity.RUN) "%.2f".format(left / Units.METERS_PER_MILE) else "$left",
                         Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                        fontSize = 96.sp, fontWeight = FontWeight.Black, color = Orange)
+                        fontSize = big, fontWeight = FontWeight.Black, color = Orange)
                     Text("${if (ui.activity == Activity.RUN) "miles" else "meters"} to go · ${mmss(ui.setElapsedSec)}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     MachineStats(ui)
                 }
                 ui.phase == Phase.WORK && ui.machine -> {
                     Text(mmss(ui.setElapsedSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                        fontSize = 96.sp, fontWeight = FontWeight.Black, color = Orange)
+                        fontSize = big, fontWeight = FontWeight.Black, color = Orange)
                     Text("interval time · ${Units.distance(ui.activity, ui.distanceM)}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${if (ui.activity == Activity.RUN) "Treadmill" else "Rower"} not connected, so tap INTERVAL DONE at " +
@@ -135,7 +138,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 }
                 ui.phase == Phase.WORK -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                        Text("${ui.reps}", fontSize = 120.sp, fontWeight = FontWeight.Black, color = Orange,
+                        Text("${ui.reps}", fontSize = if (landscape) 96.sp else 120.sp, fontWeight = FontWeight.Black, color = Orange,
                             modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
                         Text(" / ${ui.targetReps}", fontSize = 32.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 22.dp))
@@ -151,12 +154,12 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                     if (waitingOnHr) {
                         // Count up from the last slam until HR reaches the target.
                         Text(mmss(ui.sinceSlamSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                            fontSize = 96.sp, fontWeight = FontWeight.Black, color = Sky)
+                            fontSize = big, fontWeight = FontWeight.Black, color = Sky)
                         Text("$since · waiting for ${ui.targetHr} bpm",
                             Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(mmss(ui.secondsLeft), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                            fontSize = 96.sp, fontWeight = FontWeight.Black, color = phaseColor)
+                            fontSize = big, fontWeight = FontWeight.Black, color = phaseColor)
                         if (ui.phase == Phase.WARMUP) {
                             Text("warm-up left · then ${if (ui.activity == Activity.RUN) "run" else "interval"} 1",
                                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
@@ -315,7 +318,6 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) { Text("End workout") }
     }
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Column(
         Modifier
@@ -400,10 +402,10 @@ internal fun zone2Color(side: Int?): Color = when (side) {
 
 /** Zone 2 during the session: time in the zone counting up to the goal, and where heart rate is against the zone. */
 @Composable
-private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
+private fun Zone2Live(ui: WorkoutUi, bpm: Int?, big: androidx.compose.ui.unit.TextUnit) {
     if (ui.zone2Waiting) {
         // Before the zone is reached: the clock hasn't moved.
-        Text("0:00", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 96.sp,
+        Text("0:00", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = big,
             fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("of ${mmss(ui.intervalSec)} · starts when you reach ${ui.zone2Low} bpm", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -429,7 +431,7 @@ private fun Zone2Live(ui: WorkoutUi, bpm: Int?) {
         return
     }
     Text(mmss(ui.zone2InSec), Modifier.fillMaxWidth(),
-        textAlign = TextAlign.Center, fontSize = 96.sp, fontWeight = FontWeight.Black, color = zone2Color(ui.zone2Side))
+        textAlign = TextAlign.Center, fontSize = big, fontWeight = FontWeight.Black, color = zone2Color(ui.zone2Side))
     Text("of ${mmss(ui.intervalSec)} in zone 2" + if (ui.zone2Side != 0) " · paused" else "",
         Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // Progress toward the goal.
