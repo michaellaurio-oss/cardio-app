@@ -10,8 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -134,12 +132,15 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
         }
     }
 
-    // In landscape, keep the setup screens readable by capping their width; the workout screen uses it all.
-    androidx.compose.foundation.layout.Box(modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
-    androidx.compose.foundation.layout.Box(
-        if (screen == Screen.WORKOUT) Modifier.fillMaxSize()
-        else Modifier.widthIn(max = 720.dp).fillMaxSize(),
-    ) {
+    // Only the workout screen turns with the phone; every other screen stays portrait.
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    LaunchedEffect(screen) {
+        activity?.requestedOrientation =
+            if (screen == Screen.WORKOUT) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+
+    androidx.compose.foundation.layout.Box(modifier) {
         when (screen) {
             Screen.START -> StartScreen(
                 vm = vm,
@@ -272,6 +273,5 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 activity = baselineActivity,
             )
         }
-    }
     }
 }
