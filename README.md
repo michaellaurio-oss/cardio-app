@@ -161,6 +161,8 @@ limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours)
 
 ## Everything else
 
+- **Portrait or landscape**: turn the phone either way. During a workout, landscape puts the big number on
+  the left and heart rate and buttons on the right; turning mid-workout loses nothing.
 - **Rep-based sets**: choose sets, reps per set, rest and ball weight. The set ends itself at the target.
 - **Automatic rep counting** from the microphone, with +1 / −1 buttons to fix misses.
 - **Slam effects**: a flash, shockwave rings and flying debris behind the rep count on every slam,

@@ -89,6 +89,9 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 Single-activity Jetpack Compose app, no DI, no database library.
 
 - `MainActivity.kt`: screen enum + navigation, permission requests (Bluetooth scan/connect, mic).
+  Rotation: the manifest handles `configChanges` (orientation, screen size) so the activity is not recreated
+  and nothing resets; setup screens are capped at 720 dp wide; `WorkoutScreen` splits into two scrolling
+  columns in landscape (`mainPart` / `sidePart`).
 - `workout/WorkoutViewModel.kt`: the workout engine. A 1-second ticker drives phases
   `GET_READY → WORK → REST … → RECOVERY → DONE`. Records HR samples, zones, calories, per-set
   results, 1-minute HR drop, and time-to-target. `startBaseline()` runs the fixed baseline config.

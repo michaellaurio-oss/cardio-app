@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -132,7 +134,12 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
         }
     }
 
-    androidx.compose.foundation.layout.Box(modifier) {
+    // In landscape, keep the setup screens readable by capping their width; the workout screen uses it all.
+    androidx.compose.foundation.layout.Box(modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+    androidx.compose.foundation.layout.Box(
+        if (screen == Screen.WORKOUT) Modifier.fillMaxSize()
+        else Modifier.widthIn(max = 720.dp).fillMaxSize(),
+    ) {
         when (screen) {
             Screen.START -> StartScreen(
                 vm = vm,
@@ -265,5 +272,6 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 activity = baselineActivity,
             )
         }
+    }
     }
 }

@@ -34,6 +34,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
@@ -94,31 +98,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         else -> "" to MaterialTheme.colorScheme.onSurface
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer { translationX = shake * shakePx }
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(phaseText, color = phaseColor, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            Text(mmss(ui.elapsedSec), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (ui.zone2) Text(
-            "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
-            style = MaterialTheme.typography.titleMedium,
-        ) else Text(
-            (if (ui.baseline) "Baseline test · " else "") +
-                (if (ui.machine) "Interval" else "Set").let { w ->
-                    if (ui.setNumber == 0) "$w 1 of ${ui.totalSets} up next" else "$w ${ui.setNumber} of ${ui.totalSets}"
-                } + (if (ui.machine) " · " + (if (ui.distanceM > 0) Units.distance(ui.activity, ui.distanceM) else mmss(ui.intervalSec)) +
-                    (if (ui.resistance > 0) " · resistance ${ui.resistance}" else "") else ""),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (ui.baseline) Sky else MaterialTheme.colorScheme.onSurface,
-        )
-
+    // The big number (and slam burst); then heart rate, controls and sets. Side by side in landscape.
+    val mainPart: @Composable ColumnScope.() -> Unit = {
         // ---- Big number, with the slam burst drawn over it ----
         Box {
         SectionCard {
@@ -205,6 +186,8 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             SlamBurst(burst, if (bigBurst) Mint else Orange, bigBurst, Modifier.matchParentSize())
         }
 
+    }
+    val sidePart: @Composable ColumnScope.() -> Unit = {
         // ---- Heart rate ----
         SectionCard {
             val current = bpm
@@ -331,6 +314,49 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) { Text("End workout") }
+    }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationX = shake * shakePx }
+            .then(if (landscape) Modifier else Modifier.verticalScroll(rememberScrollState()))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(phaseText, color = phaseColor, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text(mmss(ui.elapsedSec), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (ui.zone2) Text(
+            "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
+            style = MaterialTheme.typography.titleMedium,
+        ) else Text(
+            (if (ui.baseline) "Baseline test · " else "") +
+                (if (ui.machine) "Interval" else "Set").let { w ->
+                    if (ui.setNumber == 0) "$w 1 of ${ui.totalSets} up next" else "$w ${ui.setNumber} of ${ui.totalSets}"
+                } + (if (ui.machine) " · " + (if (ui.distanceM > 0) Units.distance(ui.activity, ui.distanceM) else mmss(ui.intervalSec)) +
+                    (if (ui.resistance > 0) " · resistance ${ui.resistance}" else "") else ""),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (ui.baseline) Sky else MaterialTheme.colorScheme.onSurface,
+        )
+
+        if (landscape) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) { mainPart() }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) { sidePart() }
+            }
+        } else {
+            mainPart()
+            sidePart()
+        }
     }
 
     if (confirmEnd) {
