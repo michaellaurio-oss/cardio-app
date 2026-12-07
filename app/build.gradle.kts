@@ -12,8 +12,8 @@ android {
         applicationId = "com.laurio.slamlog"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.12"
+        versionCode = 14
+        versionName = "1.13"
     }
 
     // Sign debug builds with the key kept in this repo (app/debug.keystore), not the per-PC key in
