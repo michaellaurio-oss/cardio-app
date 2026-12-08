@@ -382,8 +382,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 autoCount = false,
                 activity = Activity.ZONE2,
                 intervalSec = s.zone2Sec,
-                zone2Low = s.zone2Low,
-                zone2High = s.zone2High,
+                zone2Low = s.zone2LowNow,
+                zone2High = s.zone2HighNow,
+                zone2ElevatedBpm = s.zone2Raise,
             ),
         )
     }
@@ -1006,6 +1007,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2InSec = z2In,
             zone2BelowSec = z2Below,
             zone2AboveSec = z2Above,
+            zone2ElevatedBpm = if (zone2) cfg.zone2ElevatedBpm else 0,
         )
         sessionStore.save(session)
         _sessions.value = sessionStore.load()

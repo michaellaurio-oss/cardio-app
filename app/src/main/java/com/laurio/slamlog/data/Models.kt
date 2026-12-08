@@ -125,6 +125,8 @@ data class WorkoutConfig(
     /** Zone 2: the heart rate limits for the alerts. Not saved here. */
     val zone2Low: Int = 0,
     val zone2High: Int = 0,
+    /** Zone 2: how much the limits were raised for an elevated heart rate day (0 = normal). */
+    val zone2ElevatedBpm: Int = 0,
 ) {
     /**
      * Seconds after which an interval ends on the clock: the set time, or for walk/run by distance the time
@@ -212,6 +214,10 @@ data class UserSettings(
     val zone2Sec: Int = 45 * 60,
     /** Warm-up before the alerts start, seconds (0 = none). */
     val zone2WarmupSec: Int = 5 * 60,
+    /** "Elevated heart rate today" (stress, poor sleep): raises both zone 2 limits by this many bpm. */
+    val zone2ElevatedBpm: Int = 10,
+    /** The day (epoch day) it was switched on; it only applies on that day. 0 = off. */
+    val zone2ElevatedDay: Long = 0,
 ) {
     val birthday: LocalDate?
         get() = birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -235,6 +241,13 @@ data class UserSettings(
     /** Zone 2 limits in use: the ones entered, else 60%–70% of max heart rate. */
     val zone2Low: Int get() = if (zone2LowBpm > 0) zone2LowBpm else Math.ceil(maxHr * 0.6).toInt()
     val zone2High: Int get() = if (zone2HighBpm > 0) zone2HighBpm else (maxHr * 0.7).toInt()
+
+    /** Elevated heart rate switched on for today; raise by [zone2Raise] (0 when off). */
+    val zone2ElevatedToday: Boolean get() = zone2ElevatedDay == java.time.LocalDate.now().toEpochDay()
+    val zone2Raise: Int get() = if (zone2ElevatedToday) zone2ElevatedBpm else 0
+    /** The limits a zone 2 session started now would use. */
+    val zone2LowNow: Int get() = zone2Low + zone2Raise
+    val zone2HighNow: Int get() = zone2High + zone2Raise
 
     /** Heart rate that sets off the alarm. */
     val alarmBpm: Int get() = if (hrAlarmBpm > 0) hrAlarmBpm else maxHr
@@ -351,6 +364,8 @@ data class Session(
     val zone2InSec: Int = 0,
     val zone2BelowSec: Int = 0,
     val zone2AboveSec: Int = 0,
+    /** Zone 2: bpm the zone was raised for an elevated heart rate day (0 = normal). */
+    val zone2ElevatedBpm: Int = 0,
 ) {
     val totalReps: Int get() = sets.sumOf { it.reps }
 
@@ -416,7 +431,8 @@ data class Session(
                 (if (inclineTenths > 0) " · %.1f%% incline".format(inclineTenths / 10.0) else "")
             Activity.SLAM -> "$n × $targetReps · $ballWeightLbs lb"
             Activity.ZONE2 -> "%d:%02d".format(intervalSec / 60, intervalSec % 60) +
-                (if (zone2LowBpm > 0) " · $zone2LowBpm–$zone2HighBpm bpm" else "")
+                (if (zone2LowBpm > 0) " · $zone2LowBpm–$zone2HighBpm bpm" else "") +
+                (if (zone2ElevatedBpm > 0) " · elevated +$zone2ElevatedBpm" else "")
         } + if (warmupSec > 0) " · %d:%02d warm-up".format(warmupSec / 60, warmupSec % 60) else ""
     }
 
@@ -479,6 +495,7 @@ data class Session(
         .put("zone2InSec", zone2InSec)
         .put("zone2BelowSec", zone2BelowSec)
         .put("zone2AboveSec", zone2AboveSec)
+        .put("zone2ElevatedBpm", zone2ElevatedBpm)
 
     companion object {
         fun fromJson(o: JSONObject): Session {
@@ -516,6 +533,7 @@ data class Session(
                 zone2InSec = o.optInt("zone2InSec", 0),
                 zone2BelowSec = o.optInt("zone2BelowSec", 0),
                 zone2AboveSec = o.optInt("zone2AboveSec", 0),
+                zone2ElevatedBpm = o.optInt("zone2ElevatedBpm", 0),
             )
         }
     }

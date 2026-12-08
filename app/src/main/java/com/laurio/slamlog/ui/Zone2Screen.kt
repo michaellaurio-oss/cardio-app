@@ -95,13 +95,32 @@ fun Zone2Screen(
         }
 
         SectionCard {
+            Label("Elevated heart rate today?")
+            SwitchRow(
+                "Raise my zone today",
+                "For days when stress or poor sleep push your heart rate up, so you can't stay in the zone " +
+                    "without slowing to a crawl. Today only: it switches itself off tomorrow.",
+                s.zone2ElevatedToday,
+            ) { on ->
+                set { it.copy(zone2ElevatedDay = if (on) java.time.LocalDate.now().toEpochDay() else 0L) }
+            }
+            if (s.zone2ElevatedToday) {
+                Stepper("Raise by", "+${s.zone2ElevatedBpm} bpm",
+                    onMinus = { set { it.copy(zone2ElevatedBpm = (it.zone2ElevatedBpm - 1).coerceAtLeast(3)) } },
+                    onPlus = { set { it.copy(zone2ElevatedBpm = (it.zone2ElevatedBpm + 1).coerceAtMost(25)) } })
+                Text("Today's zone: ${s.zone2LowNow}–${s.zone2HighNow} bpm (normally ${s.zone2Low}–${s.zone2High}).",
+                    color = Amber, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        SectionCard {
             Label("Session")
             Stepper("Time in zone 2", mmss(s.zone2Sec),
                 onMinus = { set { it.copy(zone2Sec = (it.zone2Sec - 5 * 60).coerceAtLeast(5 * 60)) } },
                 onPlus = { set { it.copy(zone2Sec = (it.zone2Sec + 5 * 60).coerceAtMost(180 * 60)) } })
             Text(
                 "The clock counts up only while your heart rate is in the zone, and the session ends when it reaches " +
-                    "the zone 2 time. Time below or above the zone doesn't count. Once you've reached the zone, if your heart rate stays below ${s.zone2Low} or above ${s.zone2High} for " +
+                    "the zone 2 time. Time below or above the zone doesn't count. Once you've reached the zone, if your heart rate stays below ${s.zone2LowNow} or above ${s.zone2HighNow} for " +
                     "10 seconds, you hear two rising notes and \"Too low, speed up\", or two falling notes and \"Too high, " +
                     "slow down\", repeated every 30 seconds until you're back in the zone. Rowing, treadmill, bike: any " +
                     "steady exercise works.",
@@ -111,7 +130,7 @@ fun Zone2Screen(
         }
 
         Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(64.dp)) {
-            Text("START  ·  ${mmss(s.zone2Sec)} at ${s.zone2Low}–${s.zone2High}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("START  ·  ${mmss(s.zone2Sec)} at ${s.zone2LowNow}–${s.zone2HighNow}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
 
         if (list.isNotEmpty()) {

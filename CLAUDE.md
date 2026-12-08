@@ -78,6 +78,9 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   (`WorkoutUi.zone2Waiting`) only "too high" alerts; after, it counts in/below/above and alerts after 10 s out (`Speaker.zoneLow/zoneHigh` + speech,
   repeat 30 s), "Back in zone 2". `endSet()` goes straight to `finish()`
   (no rest or recovery check). Saved as `Session.zone2LowBpm/HighBpm/InSec/BelowSec/AboveSec`, `zone2Pct`.
+  Elevated HR day: `UserSettings.zone2ElevatedBpm` (default 10) applies when `zone2ElevatedDay` == today's epoch
+  day (`zone2ElevatedToday`, `zone2Raise`, `zone2LowNow/HighNow`, which `startZone2()` uses); saved as
+  `Session.zone2ElevatedBpm` (shown in `shape`, summary, CSV). Michael asked for it for stress / poor sleep days.
   No baselines or trends for zone 2.
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
   average of the previous 3, under 2% = "about the same". Power per heartbeat = `avgWatts / avgHr`.

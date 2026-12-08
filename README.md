@@ -145,6 +145,9 @@ baseline settings are compared; finished baseline tests are locked by default.
 your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
 limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours).
 
+- **Elevated heart rate today?** When stress or poor sleep push your heart rate up, switch on "Raise my
+  zone today" and both limits go up by 10 bpm (adjustable, 3–25). It applies today only and switches itself
+  off tomorrow; workouts done with it are marked "elevated +10" in the summary, history and CSV export.
 - The clock counts **up**, and only while your heart rate is in the zone: time below or above it doesn't
   count, and the clock shows "paused". The session ends when your time in zone 2 reaches the goal.
 - After you press Start the clock waits at 0:00 until your heart rate reaches the zone ("Zone 2. Clock

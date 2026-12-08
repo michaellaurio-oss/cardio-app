@@ -112,6 +112,10 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 Text("  in zone 2 (${session.zone2LowBpm}–${session.zone2HighBpm} bpm)", Modifier.padding(bottom = 10.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (session.zone2ElevatedBpm > 0) {
+                Text("Elevated heart rate day: zone raised by ${session.zone2ElevatedBpm} bpm", color = Amber,
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Row {
                 Stat("in zone", mmss(session.zone2InSec), Modifier.weight(1f), color = Mint)
                 Stat("too low", mmss(session.zone2BelowSec), Modifier.weight(1f), color = Sky)
