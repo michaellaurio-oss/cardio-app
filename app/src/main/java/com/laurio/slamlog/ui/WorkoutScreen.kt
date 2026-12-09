@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -242,8 +243,9 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         // ---- Controls ----
         when (ui.phase) {
             Phase.WORK -> if (ui.zone2 && ui.zone2Waiting) {
-                Unit // nothing to finish yet; End workout below cancels
+                Zone2RaiseRow(ui, vm) // nothing to finish yet; End workout below cancels
             } else if (ui.zone2) {
+                Zone2RaiseRow(ui, vm)
                 OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("Finish zone 2 now and save")
                 }
@@ -334,7 +336,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         }
         if (ui.zone2 && landscape && ui.phase == Phase.WORK) Unit // shown at the top of the left column
         else if (ui.zone2) Text(
-            "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
+            "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm" + (if (ui.zone2Raise > 0) " (+${ui.zone2Raise})" else "") + " · ${mmss(ui.intervalSec)}",
             style = MaterialTheme.typography.titleMedium,
         ) else Text(
             (if (ui.baseline) "Baseline test · " else "") +
@@ -350,13 +352,14 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             // Zone 2 sideways: the clock fills the left; status and both buttons on the right. Nothing scrolls.
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm · ${mmss(ui.intervalSec)}",
+                    Text("Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm" + (if (ui.zone2Raise > 0) " (+${ui.zone2Raise})" else "") + " · ${mmss(ui.intervalSec)}",
                         style = MaterialTheme.typography.titleMedium)
                     Zone2ClockCard(ui, Modifier.fillMaxWidth().weight(1f))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Zone2Status(ui, bpm)
                     Spacer(Modifier.weight(1f))
+                    Zone2RaiseRow(ui, vm)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!ui.zone2Waiting) {
                             OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.weight(1f).height(52.dp)) {
@@ -431,6 +434,22 @@ internal fun zone2Color(side: Int?): Color = when (side) {
 private fun Zone2Live(ui: WorkoutUi, bpm: Int?, big: TextUnit) {
     Zone2Clock(ui, big)
     Zone2Status(ui, bpm)
+}
+
+/** Elevated heart rate, mid-workout: raise or lower the zone a bpm at a time. */
+@Composable
+private fun Zone2RaiseRow(ui: WorkoutUi, vm: WorkoutViewModel) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Elevated HR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (ui.zone2Raise > 0) "Zone +${ui.zone2Raise} bpm" else "Normal zone",
+                fontWeight = FontWeight.SemiBold, color = if (ui.zone2Raise > 0) Amber else MaterialTheme.colorScheme.onSurface)
+        }
+        OutlinedButton(onClick = { vm.adjustZone2Raise(-1) }, enabled = ui.zone2Raise > 0,
+            modifier = Modifier.height(44.dp)) { Text("−", fontSize = 22.sp) }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = { vm.adjustZone2Raise(1) }, modifier = Modifier.height(44.dp)) { Text("+", fontSize = 22.sp) }
+    }
 }
 
 /** Time in zone 2 counting up to the goal (0:00 until the zone is first reached), with a progress bar. */

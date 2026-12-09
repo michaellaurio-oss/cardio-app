@@ -86,6 +86,8 @@ data class WorkoutUi(
     val zone2Side: Int? = null,
     /** Zone 2: heart rate hasn't reached the zone yet, so the timer hasn't started. */
     val zone2Waiting: Boolean = false,
+    /** Zone 2: bpm the zone is raised for an elevated heart rate day (changeable mid-workout). */
+    val zone2Raise: Int = 0,
 ) {
     val zone2: Boolean get() = activity == Activity.ZONE2
 }
@@ -389,6 +391,34 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    private var raiseSpeech: kotlinx.coroutines.Job? = null
+
+    /**
+     * Zone 2, mid-workout: raise or lower the zone (elevated heart rate) by [delta] bpm, 0–25 above normal.
+     * Applies from now on, is kept for today like the switch on the Zone 2 screen, and is said aloud once
+     * the taps stop.
+     */
+    fun adjustZone2Raise(delta: Int) {
+        if (!zone2) return
+        val old = cfg.zone2ElevatedBpm
+        val raise = (old + delta).coerceIn(0, Z2_MAX_RAISE)
+        if (raise == old) return
+        val shift = raise - old
+        cfg = cfg.copy(zone2Low = cfg.zone2Low + shift, zone2High = cfg.zone2High + shift, zone2ElevatedBpm = raise)
+        _ui.value = _ui.value.copy(zone2Low = cfg.zone2Low, zone2High = cfg.zone2High, zone2Raise = raise)
+        z2OutRun = 0
+        val s = _settings.value
+        updateSettings(
+            if (raise > 0) s.copy(zone2ElevatedBpm = raise, zone2ElevatedDay = java.time.LocalDate.now().toEpochDay())
+            else s.copy(zone2ElevatedDay = 0L),
+        )
+        raiseSpeech?.cancel()
+        raiseSpeech = viewModelScope.launch {
+            delay(1500)
+            speaker.say("Zone ${cfg.zone2Low} to ${cfg.zone2High}.")
+        }
+    }
+
     private val machine get() = cfg.activity.isMachine
     private val zone2 get() = cfg.activity == Activity.ZONE2
 
@@ -437,6 +467,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             intervalSec = cfg.clockEndSec,
             zone2Low = cfg.zone2Low,
             zone2High = cfg.zone2High,
+            zone2Raise = cfg.zone2ElevatedBpm,
         )
         if (zone2) {
             speaker.say("Get ready for zone 2. ${spokenTime(cfg.intervalSec)} between ${cfg.zone2Low} and ${cfg.zone2High}.", interrupt = true)
@@ -1100,6 +1131,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         private const val Z2_ALERT_AFTER_SEC = 10
         private const val Z2_REPEAT_SEC = 30
         private const val Z2_NO_HR_SEC = 15
+        private const val Z2_MAX_RAISE = 25
         /** A missed final slam comes within a few seconds of the one before it. */
         private const val MISSED_SLAM_WINDOW_MS = 4_000L
     }

@@ -81,6 +81,8 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   Elevated HR day: `UserSettings.zone2ElevatedBpm` (default 10) applies when `zone2ElevatedDay` == today's epoch
   day (`zone2ElevatedToday`, `zone2Raise`, `zone2LowNow/HighNow`, which `startZone2()` uses); saved as
   `Session.zone2ElevatedBpm` (shown in `shape`, summary, CSV). Michael asked for it for stress / poor sleep days.
+  Mid-workout: `adjustZone2Raise(±1)` (0–25) shifts `cfg.zone2Low/High`, updates `WorkoutUi.zone2Raise` and today's
+  setting, and speaks the new zone after 1.5 s without taps; `Zone2RaiseRow` on the workout screen (both orientations).
   No baselines or trends for zone 2.
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
   average of the previous 3, under 2% = "about the same". Power per heartbeat = `avgWatts / avgHr`.
