@@ -514,7 +514,10 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         Phase.REST ->
             if (u.holding) "Rest · waiting for ${u.targetHr} bpm · ${mmss(u.sinceSlamSec)} since ${if (u.machine) "the interval" else "last slam"}"
             else "Rest · ${mmss(u.secondsLeft)} · next: ${if (u.machine) "interval" else "set"} ${u.setNumber + 1} of ${u.totalSets}"
-        Phase.RECOVERY -> "Recovery check · stand still"
+        Phase.RECOVERY ->
+            if (u.secondsLeft <= 0 && u.timeToTarget == null && u.targetHr > 0)
+                "Recovery check · waiting for ${u.targetHr} · ${mmss(u.sinceSlamSec)} since ${if (u.machine) "the interval" else "last slam"}"
+            else "Recovery check · stand still"
         else -> "Workout in progress"
     }
 
@@ -628,6 +631,19 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                     recovery60 = drop
                     if (u.phase == Phase.REST && (left > 5 || holding)) speaker.say("One minute recovery, $drop beats.")
                 }
+                // Final check: at one minute say the drop, then either "Workout done" (already at the target)
+                // or that it carries on until the target; while it waits, remind once a minute and nothing else.
+                val justReached = waitingForTarget && bpm != null && bpm <= u.targetHr
+                val stillWaiting = waitingForTarget && !justReached
+                if (u.phase == Phase.RECOVERY && restElapsed == 60 && restElapsed < MAX_RECOVERY_SEC) {
+                    val dropText = if (drop != null) "One minute recovery, $drop beats. " else ""
+                    // (Reaching the target this very second says its own "Workout done" below.)
+                    val rest = if (stillWaiting) "Keep still until ${u.targetHr}." else if (justReached) "" else "Workout done."
+                    if (dropText.isNotEmpty() || rest.isNotEmpty()) speaker.say((dropText + rest).trim())
+                } else if (u.phase == Phase.RECOVERY && stillWaiting && restElapsed > 60 &&
+                    (restElapsed - 60) % 60 == 0 && restElapsed < MAX_RECOVERY_SEC) {
+                    speaker.say("Keep still until ${u.targetHr}.")
+                }
                 val sinceSlam = ((SystemClock.elapsedRealtime() - lastSlamAt) / 1000).toInt()
                 var next = base.copy(secondsLeft = left, recoveryNow = drop, sinceSlamSec = sinceSlam, holding = holding)
                 if (waitingForTarget && bpm != null && bpm <= u.targetHr) {
@@ -636,7 +652,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                         timeToTarget = sinceSlam,
                         completedSets = setLastSet(next.completedSets) { it.copy(timeToTargetSec = sinceSlam) },
                     )
-                    speaker.say("${u.targetHr} in ${spokenTime(sinceSlam)}.")
+                    // In the final check after the first minute, reaching the target ends the workout.
+                    val ends = u.phase == Phase.RECOVERY && restElapsed >= 60
+                    speaker.say("${u.targetHr} in ${spokenTime(sinceSlam)}." + if (ends) " Workout done." else "")
                     // Rest carries on to the end of the minimum; if it was already held, 5 s to go.
                     if (u.phase == Phase.REST) next = next.copy(holding = false)
                 }
@@ -647,7 +665,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                     if (left <= 0) startSet()
                 } else if ((left <= 0 && !waitingForTarget) || restElapsed >= MAX_RECOVERY_SEC) {
                     // The final check runs at least a minute, and on until HR reaches the target (5 min cap).
-                    finish()
+                    // "Workout done" has just been said, so the summary speech follows it instead of cutting it off.
+                    finish(afterCheck = !waitingForTarget)
                 }
             }
 
@@ -1001,7 +1020,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         speaker.say("Workout cancelled.", interrupt = true)
     }
 
-    private fun finish() {
+    private fun finish(afterCheck: Boolean = false) {
         closeRecoveryForLastSet()
         ticker?.cancel()
         stopService()
@@ -1062,7 +1081,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         val what = if (machine && session.totalMeters == 0) "${session.sets.size} intervals."
         else if (machine) "${Units.spokenDistance(cfg.activity, session.totalMeters)} in ${session.sets.size} intervals."
         else "${session.totalReps} slams in ${session.sets.size} sets."
-        speaker.say("Done. $what$rec$cal How hard was it? Rate it on screen.", interrupt = true)
+        speaker.say((if (afterCheck) "" else "Done. ") + "$what$rec$cal How hard was it? Rate it on screen.", interrupt = !afterCheck)
     }
 
     /** Called once the summary screen is showing. */

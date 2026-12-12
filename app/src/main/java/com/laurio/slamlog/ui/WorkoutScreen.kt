@@ -157,7 +157,10 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                         // Count up from the last slam until HR reaches the target.
                         Text(mmss(ui.sinceSlamSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                             fontSize = big, fontWeight = FontWeight.Black, color = Sky)
-                        Text("$since · waiting for ${ui.targetHr} bpm",
+                        Text(
+                            if (ui.phase == Phase.RECOVERY)
+                                "Waiting for ${ui.targetHr} · " + (bpm?.let { "$it now" } ?: "no heart rate") + " · ${mmss(ui.sinceSlamSec)} $since"
+                            else "$since · waiting for ${ui.targetHr} bpm",
                             Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(mmss(ui.secondsLeft), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
@@ -286,7 +289,13 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 Text("Start now")
             }
             Phase.RECOVERY -> OutlinedButton(onClick = { vm.skipRest() }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text("Skip recovery check and save")
+                // Say what ending early costs: the last set's time to target isn't recorded.
+                Text(
+                    if (ui.timeToTarget == null && ui.targetHr > 0)
+                        "End now (no time to ${ui.targetHr} for ${if (ui.machine) "interval" else "set"} ${ui.totalSets})"
+                    else "End now and save",
+                    textAlign = TextAlign.Center,
+                )
             }
             else -> Unit
         }

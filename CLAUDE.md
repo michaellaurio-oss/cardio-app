@@ -18,6 +18,12 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 - Effort rating (1–10) is collected once, after the workout, on the summary screen. Not per set.
 - No speech during a set (it interferes with mic slam detection). The only in-set cue is a boxing-ring
   bell at 3 reps left (`Speaker.threeLeft`, synthesized with AudioTrack, ~0.8 s; keep it short, the mic is desensitized while it plays), plus the optional per-rep click. `UserSettings.callEvery` is unused.
+- Final recovery check (`Phase.RECOVERY`, after the last set or interval, all activities): at least 60 s, then
+  on until HR ≤ target (`MAX_RECOVERY_SEC` cap). At 60 s it speaks the 1-minute drop + "Keep still until N"
+  (still waiting) or "Workout done"; while waiting, "Keep still until N" every 60 s and nothing else; on reaching
+  the target after 60 s, "N in T. Workout done." Then `finish(afterCheck = true)`, whose summary speech queues
+  after that (no "Done.", no interrupt). Screen: "Waiting for N · HR now · T since last slam"; the early-end
+  button reads "End now (no time to N for set 10)". Michael asked for this so it's clear the check isn't 1 minute.
 - Rest-until-target rest lasts `WorkoutConfig.minRestSec` (default 60) or until HR reaches the target,
   whichever is longer: the countdown holds at 5 s until the target, then goes (5 min cap). The baseline
   test uses its own `UserSettings.baselineMinRestSec` (default 60); `Session.minRestSec` records it and

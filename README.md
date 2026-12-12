@@ -37,7 +37,15 @@ your recovery target (130 bpm by default; change it in the Training workout sect
 - on every History card, and charted across workouts on **Trends**
 
 The final set is measured too: the recovery check after it runs at least a minute, and on until you
-reach the target (up to 5 minutes).
+reach the target (up to 5 minutes). The same check follows the last rowing and walk/run interval.
+
+- At one minute you hear the 1-minute drop, then "Keep still until 130" if you're not there yet, or
+  "Workout done" if you already are.
+- While it waits, the screen shows "Waiting for 130 · 138 now · 1:42 since last slam", and the reminder
+  "Keep still until 130" repeats once a minute (nothing else is said).
+- When you reach the target: "130 in 1 minute 42. Workout done.", then the summary.
+- The button to stop early reads "End now (no time to 130 for set 10)": ending early means the last
+  set has no time to target.
 
 **Rest until HR ≤ 130** (Home screen switch): instead of a fixed rest,
 rest lasts a **minimum rest** (60 s by default; set it on the Home screen) or until you're down to
