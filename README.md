@@ -156,8 +156,9 @@ limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours)
 - **Elevated heart rate today?** When stress or poor sleep push your heart rate up, switch on "Raise my
   zone today" and both limits go up by 10 bpm (adjustable, 3–25). It applies today only and switches itself
   off tomorrow; workouts done with it are marked "elevated +10" in the summary, history and CSV export.
-  You can also change it mid-workout: the **Elevated HR − / +** buttons on the workout screen move the zone
-  1 bpm at a time (up to +25), and the app says the new zone once you stop tapping.
+  You can also change it mid-workout: the **Elevated HR − / +** buttons on the workout screen move the zone.
+  From the normal zone the first + jumps to your usual raise (+10); after that each tap moves 1 bpm (up to
+  +25). The app says the new zone once you stop tapping.
 - The clock counts **up**, and only while your heart rate is in the zone: time below or above it doesn't
   count, and the clock shows "paused". The session ends when your time in zone 2 reaches the goal.
 - After you press Start the clock waits at 0:00 until your heart rate reaches the zone ("Zone 2. Clock

@@ -21,8 +21,8 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 - Final recovery check (`Phase.RECOVERY`, after the last set or interval, all activities): at least 60 s, then
   on until HR ≤ target (`MAX_RECOVERY_SEC` cap). At 60 s it speaks the 1-minute drop + "Keep still until N"
   (still waiting) or "Workout done"; while waiting, "Keep still until N" every 60 s and nothing else; on reaching
-  the target after 60 s, "N in T. Workout done." Then `finish(afterCheck = true)`, whose summary speech queues
-  after that (no "Done.", no interrupt). Screen: "Waiting for N · HR now · T since last slam"; the early-end
+  the target after 60 s, "N in T. Workout done." Then `finish(afterCheck = doneSaid)`: when "Workout done" was said,
+  the summary speech queues after it (no "Done.", no interrupt); otherwise (cap, lost HR) it starts with "Done." Screen: "Waiting for N · HR now · T since last slam"; the early-end
   button reads "End now (no time to N for set 10)". Michael asked for this so it's clear the check isn't 1 minute.
 - Rest-until-target rest lasts `WorkoutConfig.minRestSec` (default 60) or until HR reaches the target,
   whichever is longer: the countdown holds at 5 s until the target, then goes (5 min cap). The baseline
@@ -87,7 +87,7 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   Elevated HR day: `UserSettings.zone2ElevatedBpm` (default 10) applies when `zone2ElevatedDay` == today's epoch
   day (`zone2ElevatedToday`, `zone2Raise`, `zone2LowNow/HighNow`, which `startZone2()` uses); saved as
   `Session.zone2ElevatedBpm` (shown in `shape`, summary, CSV). Michael asked for it for stress / poor sleep days.
-  Mid-workout: `adjustZone2Raise(±1)` (0–25) shifts `cfg.zone2Low/High`, updates `WorkoutUi.zone2Raise` and today's
+  Mid-workout: `adjustZone2Raise(±1)` (0–25; from 0 the first + jumps to the saved `zone2ElevatedBpm`) shifts `cfg.zone2Low/High`, updates `WorkoutUi.zone2Raise` and today's
   setting, and speaks the new zone after 1.5 s without taps; `Zone2RaiseRow` on the workout screen (both orientations).
   No baselines or trends for zone 2.
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
@@ -105,7 +105,7 @@ Single-activity Jetpack Compose app, no DI, no database library.
   activity is not recreated and nothing resets; `WorkoutScreen` splits into two columns in landscape
   (`mainPart` / `sidePart`, each in `ShrinkToFit`: never scrolls, scales down if too tall; the finished-sets
   card is portrait only), except zone 2 during WORK: a fixed, non-scrolling layout (`Zone2ClockCard` sized to fit
-  on the left; `Zone2Status` + Finish/End workout side by side on the right; no heart rate card). Portrait zone 2
+  on the left; `Zone2Status` + `Zone2RaiseRow` + Finish/End workout side by side on the right, in `ShrinkToFit`; no heart rate card). Portrait zone 2
   uses `Zone2Live` = `Zone2Clock` + `Zone2Status`. The "Listening for slams" line shows for slam ball only.
 - `workout/WorkoutViewModel.kt`: the workout engine. A 1-second ticker drives phases
   `GET_READY → WORK → REST … → RECOVERY → DONE`. Records HR samples, zones, calories, per-set

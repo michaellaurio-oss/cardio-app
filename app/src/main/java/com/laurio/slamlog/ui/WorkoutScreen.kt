@@ -365,9 +365,10 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                         style = MaterialTheme.typography.titleMedium)
                     Zone2ClockCard(ui, Modifier.fillMaxWidth().weight(1f))
                 }
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Shrinks to fit if it's taller than the screen, so Finish and End workout are never cut off.
+                ShrinkToFit(Modifier.weight(1f).fillMaxHeight()) {
+                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Zone2Status(ui, bpm)
-                    Spacer(Modifier.weight(1f))
                     Zone2RaiseRow(ui, vm)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!ui.zone2Waiting) {
@@ -381,6 +382,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         ) { Text("End workout") }
                     }
+                  }
                 }
             }
         } else if (landscape) {

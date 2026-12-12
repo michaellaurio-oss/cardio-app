@@ -392,6 +392,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var raiseSpeech: kotlinx.coroutines.Job? = null
+    /** "Workout done" has been said in the final check, so the summary speech follows it without "Done." */
+    private var doneSaid = false
 
     /**
      * Zone 2, mid-workout: raise or lower the zone (elevated heart rate) by [delta] bpm, 0–25 above normal.
@@ -401,7 +403,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     fun adjustZone2Raise(delta: Int) {
         if (!zone2) return
         val old = cfg.zone2ElevatedBpm
-        val raise = (old + delta).coerceIn(0, Z2_MAX_RAISE)
+        // From the normal zone, the first + goes straight to your usual raise; after that, 1 bpm per tap.
+        val usual = _settings.value.zone2ElevatedBpm.coerceIn(1, Z2_MAX_RAISE)
+        val raise = (if (old == 0 && delta > 0) usual else old + delta).coerceIn(0, Z2_MAX_RAISE)
         if (raise == old) return
         val shift = raise - old
         cfg = cfg.copy(zone2Low = cfg.zone2Low + shift, zone2High = cfg.zone2High + shift, zone2ElevatedBpm = raise)
@@ -439,7 +443,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         alarmQuietSec = 0
         recovery60 = null
         z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
-        z2Alerted = false; z2Reached = false
+        z2Alerted = false; z2Reached = false; doneSaid = false
         startMillis = System.currentTimeMillis()
         lastSession = null
 
@@ -640,6 +644,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                     // (Reaching the target this very second says its own "Workout done" below.)
                     val rest = if (stillWaiting) "Keep still until ${u.targetHr}." else if (justReached) "" else "Workout done."
                     if (dropText.isNotEmpty() || rest.isNotEmpty()) speaker.say((dropText + rest).trim())
+                    if (rest == "Workout done.") doneSaid = true
                 } else if (u.phase == Phase.RECOVERY && stillWaiting && restElapsed > 60 &&
                     (restElapsed - 60) % 60 == 0 && restElapsed < MAX_RECOVERY_SEC) {
                     speaker.say("Keep still until ${u.targetHr}.")
@@ -655,6 +660,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                     // In the final check after the first minute, reaching the target ends the workout.
                     val ends = u.phase == Phase.RECOVERY && restElapsed >= 60
                     speaker.say("${u.targetHr} in ${spokenTime(sinceSlam)}." + if (ends) " Workout done." else "")
+                    if (ends) doneSaid = true
                     // Rest carries on to the end of the minimum; if it was already held, 5 s to go.
                     if (u.phase == Phase.REST) next = next.copy(holding = false)
                 }
@@ -666,7 +672,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 } else if ((left <= 0 && !waitingForTarget) || restElapsed >= MAX_RECOVERY_SEC) {
                     // The final check runs at least a minute, and on until HR reaches the target (5 min cap).
                     // "Workout done" has just been said, so the summary speech follows it instead of cutting it off.
-                    finish(afterCheck = !waitingForTarget)
+                    finish(afterCheck = doneSaid)
                 }
             }
 
@@ -1013,6 +1019,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun cancel() {
         ticker?.cancel()
+        raiseSpeech?.cancel()
         stopService()
         detector.armed = false
         detector.stop()
@@ -1021,6 +1028,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun finish(afterCheck: Boolean = false) {
+        raiseSpeech?.cancel()
         closeRecoveryForLastSet()
         ticker?.cancel()
         stopService()
