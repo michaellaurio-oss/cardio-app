@@ -298,7 +298,7 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private val TREADMILL_DATA: UUID = UUID.fromString("00002acd-0000-1000-8000-00805f9b34fb")
         private val NAME_HINT = Regex("rogue|console|row|erg|pm5", RegexOption.IGNORE_CASE)
-        private val TREADMILL_HINT = Regex("tread|run|walk|belt|ftms|horizon|sole|nordic|ifit|proform|bowflex|assault|woodway|life|matrix", RegexOption.IGNORE_CASE)
+        private val TREADMILL_HINT = Regex("tread|run|walk|belt|ftms|horizon|sole|^f\\d\\d|nordic|ifit|proform|bowflex|assault|woodway|life|matrix", RegexOption.IGNORE_CASE)
 
         /** Decode an FTMS Treadmill Data packet (Bluetooth SIG 0x2ACD); null if it's malformed. */
         fun parseTreadmill(d: ByteArray, at: Long): RowerData? {
