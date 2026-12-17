@@ -128,9 +128,6 @@ heart rate comes back down.
 - Every run interval ends by itself: by time on the clock, by distance when that distance at the
   set speed is up (3-2-1 beeps first). Distance and pace come from the speed you set; the treadmill
   doesn't need Bluetooth. Heart rate (and the recovery clock) comes from the chest strap as usual.
-- **Treadmill over Bluetooth (optional, being tested):** treadmills that speak the standard fitness machine
-  format (newer Sole F63s do) can connect on the Walk/Run screen (Find treadmill). Close the treadmill's own
-  app first; it takes one connection at a time. **Treadmill test** at the bottom shows exactly what it sends.
 - Its own History and Trends (pace per mile, recovery to target, miles per week, bests).
 
 ## Warm-up (rowing and walk/run)

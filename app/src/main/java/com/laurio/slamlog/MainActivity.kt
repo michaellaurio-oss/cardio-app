@@ -178,7 +178,6 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 onHistory = { historyBack = Screen.RUN; screen = Screen.HISTORY },
                 onTrends = { machineActivity = Activity.RUN; rowTrendsBack = Screen.RUN; screen = Screen.ROW_TRENDS },
                 onBaseline = { baselineActivity = Activity.RUN; screen = Screen.BASELINE },
-                onTreadmillTest = { machineActivity = Activity.RUN; screen = Screen.ROWER_TEST },
                 onBack = { screen = Screen.START },
             )
             Screen.ZONE2 -> Zone2Screen(
