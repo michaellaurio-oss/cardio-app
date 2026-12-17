@@ -62,8 +62,11 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   `WorkoutUi.machine` / VM `machine` mean that (renamed from `rowing`). `Units` gives miles and pace per mile for
   RUN, meters and /500 m for ROW; `Session.pace()`/`avgPace`/`paceUnit` (was pace500). `RowerManager(kind =
   TREADMILL)` (`vm.treadmill`) reads FTMS Treadmill Data 0x2ACD (speed, distance, incline, power) with its own
-  saved address; never tested, and Michael's treadmill has NO Bluetooth, so the Walk/Run screen hides the
-  treadmill card and test (code kept). HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
+  saved address; never tested, and the Walk/Run screen hides the treadmill card and test (code kept).
+  Michael's treadmill is a Sole F63 (fw 191113V2, "MCHP"). It does have Bluetooth and advertises FTMS 1826 with
+  Treadmill Data 0x2ACD, but tested Dec 2026 with the belt moving it only ever sends `00 01 00 00` (speed 0) and
+  an empty features read: the standard channel is a placeholder. Real data goes over Sole's private Microchip
+  UART services (49535343-…), used by the Sole+ app. Michael chose to keep Walk/Run on the clock and set speeds. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
   (one value written to both `runMinRestSec`/`runRestSec`) + walk speed (`runWalkSpeedTenthsMph`, saved as
   `Session.walkSpeedTenthsMph`), incline. Speech calls the speed to set at each run and walk. `WorkoutConfig.clockEndSec`: run intervals
   end on the clock, by time or distance ÷ set speed; meters/pace come from the set speed. `RowingTrendsScreen(activity=…)` and `RowerTestScreen(treadmill=…)`
