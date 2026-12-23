@@ -252,7 +252,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("Finish zone 2 now and save")
                 }
-            } else if (ui.machine && (ui.rowLive || ui.intervalSec > 0)) {
+            } else if (ui.machine && ((ui.rowLive && !ui.rowerLost) || ui.intervalSec > 0)) {
                 // The rower ends the interval; this is just a way out.
                 OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("End interval now")
@@ -343,6 +343,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             Text(phaseText, color = phaseColor, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             Text(mmss(ui.elapsedSec), fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (ui.rowerLost) RowerLostBanner(ui)
         if (ui.zone2 && landscape && ui.phase == Phase.WORK) Unit // shown at the top of the left column
         else if (ui.zone2) Text(
             "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm" + (if (ui.zone2Raise > 0) " (+${ui.zone2Raise})" else "") + " · ${mmss(ui.intervalSec)}",
@@ -596,6 +597,29 @@ private fun ShrinkToFit(modifier: Modifier, content: @Composable () -> Unit) {
                 scaleY = scale
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
             }
+        }
+    }
+}
+
+/** Rowing: the rower's Bluetooth link dropped mid-workout. The app keeps trying to reconnect. */
+@Composable
+private fun RowerLostBanner(ui: WorkoutUi) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Column {
+            Text("ROWER CONNECTION LOST · reconnecting…", fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.error)
+            Text(
+                (if (ui.intervalSec > 0) "Keep rowing: intervals still end on the clock. "
+                else "Keep rowing. If it isn't back by the end of the interval, tap INTERVAL DONE. ") +
+                    "If it stays lost, check the monitor is still on Connect App.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

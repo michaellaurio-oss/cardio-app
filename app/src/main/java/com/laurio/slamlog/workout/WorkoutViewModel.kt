@@ -75,6 +75,8 @@ data class WorkoutUi(
     /** Rowing with the rower connected: meters this interval, and live stroke rate, pace and watts. */
     val rowMeters: Int = 0,
     val rowLive: Boolean = false,
+    /** Rowing: the rower was connected during this workout and the Bluetooth link has dropped. */
+    val rowerLost: Boolean = false,
     val spm: Double? = null,
     val paceSec: Int? = null,
     val watts: Int? = null,
@@ -392,6 +394,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var raiseSpeech: kotlinx.coroutines.Job? = null
+    /** Rowing: the rower has been connected in this workout; seconds since it dropped. */
+    private var rowerSeen = false
+    private var rowerLostSec = 0
     /** "Workout done" has been said in the final check, so the summary speech follows it without "Done." */
     private var doneSaid = false
 
@@ -444,6 +449,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         recovery60 = null
         z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
         z2Alerted = false; z2Reached = false; doneSaid = false
+        rowerSeen = cfg.activity == Activity.ROW && rowMachine.state.value == RowerManager.State.CONNECTED; rowerLostSec = 0
         startMillis = System.currentTimeMillis()
         lastSession = null
 
@@ -562,7 +568,42 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     /** Sound the heart rate alarm klaxon (the test button in About you). */
     fun testAlarm() = speaker.klaxon()
 
+    /**
+     * Rowing: warn when the rower's Bluetooth link drops during the workout (two falling notes and
+     * "Rower connection lost", repeated each minute while it's down), and say so when it's back.
+     * RowerManager keeps retrying on its own. Only once the rower has been connected in this workout.
+     */
+    private fun checkRower() {
+        if (cfg.activity != Activity.ROW) return
+        val on = rowMachine.state.value == RowerManager.State.CONNECTED
+        val lost = _ui.value.rowerLost
+        when {
+            on -> {
+                if (lost) {
+                    speaker.say("Rower reconnected.")
+                    _ui.value = _ui.value.copy(rowerLost = false)
+                }
+                rowerSeen = true
+                rowerLostSec = 0
+            }
+            rowerSeen && !lost -> {
+                rowerLostSec = 0
+                speaker.zoneHigh()
+                sayAfterTones("Rower connection lost.")
+                _ui.value = _ui.value.copy(rowerLost = true)
+            }
+            lost -> {
+                rowerLostSec++
+                if (rowerLostSec % 60 == 0) {
+                    speaker.zoneHigh()
+                    sayAfterTones("Rower still disconnected.")
+                }
+            }
+        }
+    }
+
     private fun tick() {
+        if (_ui.value.phase != Phase.IDLE && _ui.value.phase != Phase.DONE) checkRower()
         val u = _ui.value
         if (u.phase == Phase.IDLE || u.phase == Phase.DONE) return
         val s = _settings.value

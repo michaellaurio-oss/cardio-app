@@ -95,6 +95,10 @@ the Slam Ball and Rowing screens rather than the first screen.
   phone shows meters to go, pace, stroke rate and watts, and each interval **ends by itself** at its
   distance. Just row: the app runs the intervals and the rests.
 - Without the rower connected, the phone shows the interval time; tap **INTERVAL DONE** when you finish.
+- **Connection lost warning:** if the rower's Bluetooth drops during a workout, you hear two falling
+  notes and "Rower connection lost" (again each minute while it's down), and a red banner shows
+  "ROWER CONNECTION LOST · reconnecting…". The app keeps trying; you hear "Rower reconnected" when it's
+  back. Meanwhile time intervals still end on the clock, and distance intervals get a big INTERVAL DONE.
 - Either way, the end of the interval starts the rest and the same clock to your recovery target as
   after a slam ball set (rest until HR ≤ target, with a minimum rest, works the same way).
 - Each interval records its time, **pace per 500 m**, meters, strokes, stroke rate and watts (when the

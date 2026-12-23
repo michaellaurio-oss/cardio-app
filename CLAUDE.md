@@ -51,6 +51,10 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   `SettingsStore.rowerAddress`, auto-retry on drop) and parses; the VM's `onRowerData` counts meters per
   interval from increases of the monitor's distance (resets/rest rowing ignored), ends the interval at
   `distanceM`, and stores `SetResult.meters/strokes/avgSpm/avgWatts`. Without the rower, INTERVAL DONE.
+  Drop warning: `checkRower()` at the start of each `tick()` (ROW only, once the rower has been connected this
+  workout, `rowerSeen`): on loss `WorkoutUi.rowerLost`, `Speaker.zoneHigh` + "Rower connection lost" (repeat every
+  60 s), red `RowerLostBanner` under the workout header, big INTERVAL DONE for distance intervals; on return
+  "Rower reconnected". Based on the BLE connection state only (not on data going quiet).
   A rowing interval ends with the boxing bell (`Speaker.threeLeft`), not the long beep; the spoken time and
   pace wait `BELL_MS` so they don't talk over it. Michael asked for a bell he can hear over the rower.
   `ble/RowerProbe.kt` + `RowerTestScreen` (Rowing → Rower test) is the diagnostic that found all this.
