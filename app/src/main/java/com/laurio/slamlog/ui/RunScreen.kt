@@ -45,6 +45,7 @@ fun RunScreen(
     onHistory: () -> Unit,
     onTrends: () -> Unit,
     onBaseline: () -> Unit,
+    onTreadmillTest: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -164,6 +165,9 @@ fun RunScreen(
                 Text(if (runs.isEmpty()) "History" else "History (${runs.size})")
             }
             OutlinedButton(onClick = onTrends, modifier = Modifier.weight(1f)) { Text("Trends") }
+        }
+        TextButton(onClick = onTreadmillTest, modifier = Modifier.fillMaxWidth()) {
+            Text("Treadmill test: check what the treadmill sends over Bluetooth")
         }
         Spacer(Modifier.height(8.dp))
     }

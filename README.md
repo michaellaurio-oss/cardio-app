@@ -133,6 +133,9 @@ heart rate comes back down.
   set speed is up (3-2-1 beeps first). Distance and pace come from the speed you set; the treadmill
   doesn't need Bluetooth. Heart rate (and the recovery clock) comes from the chest strap as usual.
 - Its own History and Trends (pace per mile, recovery to target, miles per week, bests).
+- **Treadmill test** (bottom of the Walk/Run screen): connects to the treadmill over Bluetooth and shows
+  what it sends, with a Copy report button. Its **Take control** button sends the standard "request control"
+  command, which doesn't start or change the belt.
 
 ## Warm-up (rowing and walk/run)
 

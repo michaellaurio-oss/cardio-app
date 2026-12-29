@@ -24,7 +24,8 @@ import java.util.UUID
  * One-off "Rower test": finds the rower's monitor over Bluetooth, lists what it offers, and shows what
  * it sends while rowing, so we can learn how the Rogue Echo Rower's M2 monitor talks (Rogue doesn't
  * publish it). If it uses the standard Fitness Machine service (FTMS, 0x1826), its Rower Data (0x2AD1)
- * is decoded too. Read-only apart from switching notifications on; nothing is saved.
+ * is decoded too. Read-only apart from switching notifications on, and the optional standard FTMS
+ * "Request Control" command ([requestControl]), which doesn't move a treadmill belt; nothing is saved.
  */
 @SuppressLint("MissingPermission") // Permissions are requested in MainActivity; calls are wrapped in try/catch.
 class RowerProbe(context: Context) {
@@ -58,6 +59,13 @@ class RowerProbe(context: Context) {
     /** Decoded FTMS Rower Data (empty if the monitor doesn't use FTMS). */
     private val _rower = MutableStateFlow<Map<String, String>>(emptyMap())
     val rower: StateFlow<Map<String, String>> = _rower
+
+    /** What the test did (commands sent, replies), for the report. */
+    private val _actions = MutableStateFlow<List<String>>(emptyList())
+    val actions: StateFlow<List<String>> = _actions
+
+    /** A treadmill is being tested: wording says walk, not row. */
+    var treadmillMode = false
 
     private var gatt: BluetoothGatt? = null
     private var connectedName = ""
@@ -125,6 +133,7 @@ class RowerProbe(context: Context) {
         _layout.value = emptyList()
         _streams.value = emptyMap()
         _rower.value = emptyMap()
+        _actions.value = emptyList()
         reads.clear()
         _status.value = "Connecting to ${f.name}…"
         try {
@@ -152,7 +161,7 @@ class RowerProbe(context: Context) {
             val op = queue.removeFirst()
             if (try { op(g) } catch (_: Exception) { false }) return // wait for its callback
         }
-        _status.value = "Connected to $connectedName. Row a few strokes."
+        _status.value = "Connected to $connectedName. " + if (treadmillMode) "Walk for a bit." else "Row a few strokes."
     }
 
     private val callback = object : BluetoothGattCallback() {
@@ -208,6 +217,12 @@ class RowerProbe(context: Context) {
             handler.post { next() }
         }
 
+        override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            handler.post {
+                log("Write to ${short(c.uuid)}: " + if (status == BluetoothGatt.GATT_SUCCESS) "accepted" else "refused (code $status)")
+            }
+        }
+
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
             handler.post { gotUpdate(c, value) }
         }
@@ -236,6 +251,33 @@ class RowerProbe(context: Context) {
         }
     }
 
+    private fun log(line: String) {
+        _actions.value = _actions.value + line
+    }
+
+    /**
+     * Standard FTMS "Request Control" (op code 0x00 to the Control Point 0x2AD9). Some treadmills only fill in
+     * Treadmill Data once an app has control. It asks for control only: no start, speed or incline command.
+     * The reply comes back as an indication on 2AD9 (80 00 01 = success) and shows under Updates received.
+     */
+    fun requestControl() {
+        val g = gatt ?: return log("Not connected.")
+        val cp = g.getService(FTMS_SERVICE)?.getCharacteristic(CONTROL_POINT) ?: return log("No FTMS Control Point.")
+        val bytes = byteArrayOf(0x00)
+        val ok = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                g.writeCharacteristic(cp, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                cp.value = bytes
+                cp.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                @Suppress("DEPRECATION")
+                g.writeCharacteristic(cp)
+            }
+        } catch (_: Exception) { false }
+        log(if (ok) "Sent Request Control (00) to 2ad9." else "Couldn't send Request Control (busy? try again in a second).")
+    }
+
     private fun gotRead(c: BluetoothGattCharacteristic, value: ByteArray) {
         val text = value.toString(Charsets.UTF_8).filter { it.code in 32..126 }
         reads += "${CHAR_NAMES[short(c.uuid)] ?: short(c.uuid)}: $text"
@@ -259,19 +301,25 @@ class RowerProbe(context: Context) {
 
     /** Text to paste into a chat with Claude. */
     fun report(): String = buildString {
-        appendLine("Rower test · $connectedName")
+        appendLine((if (treadmillMode) "Treadmill test · " else "Rower test · ") + connectedName)
         appendLine(_status.value)
         _layout.value.forEach { appendLine(it) }
         appendLine("Updates received:")
         _streams.value.values.forEach { appendLine("  ${it.uuid}${CHAR_NAMES[it.uuid]?.let { n -> " ($n)" } ?: ""} ×${it.count}: ${it.hex}") }
+        if (_actions.value.isNotEmpty()) {
+            appendLine("Actions:")
+            _actions.value.forEach { appendLine("  $it") }
+        }
         if (_rower.value.isNotEmpty()) {
-            appendLine("Rower Data decoded:")
+            appendLine(if (treadmillMode) "Treadmill Data decoded:" else "Rower Data decoded:")
             _rower.value.forEach { (k, v) -> appendLine("  $k: $v") }
         }
     }
 
     companion object {
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        private val FTMS_SERVICE: UUID = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb")
+        private val CONTROL_POINT: UUID = UUID.fromString("00002ad9-0000-1000-8000-00805f9b34fb")
         private val READ_THESE = setOf("2a29", "2a24", "2a26", "2a28", "2acc")
 
         private val SERVICE_NAMES = mapOf(
