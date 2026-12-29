@@ -58,6 +58,8 @@ class SettingsStore(context: Context) {
         zone2ElevatedBpm = p.getInt("zone2ElevatedBpm", 10),
         zone2ElevatedDay = p.getLong("zone2ElevatedDay", 0L),
         zone2Machine = p.getString("zone2Machine", "none") ?: "none",
+        zone2Free = p.getBoolean("zone2Free", false),
+        zone2Open = p.getBoolean("zone2Open", false),
     )
 
     fun saveSettings(s: UserSettings) {
@@ -114,6 +116,8 @@ class SettingsStore(context: Context) {
             .putInt("zone2ElevatedBpm", s.zone2ElevatedBpm)
             .putLong("zone2ElevatedDay", s.zone2ElevatedDay)
             .putString("zone2Machine", s.zone2Machine)
+            .putBoolean("zone2Free", s.zone2Free)
+            .putBoolean("zone2Open", s.zone2Open)
             .apply()
     }
 

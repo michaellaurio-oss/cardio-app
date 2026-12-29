@@ -94,6 +94,19 @@ fun Zone2Screen(
         }
 
         SectionCard {
+            Label("Target")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Choice("Zone 2", !s.zone2Free) { set { it.copy(zone2Free = false) } }
+                Choice("Free", s.zone2Free) { set { it.copy(zone2Free = true) } }
+            }
+            Text(
+                if (s.zone2Free) "A plain clock, no zone alerts. Go at whatever pace you like; afterwards you see your time in each heart rate zone."
+                else "Stay in zone 2: the clock only runs in the zone, with alerts when you drift out.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (!s.zone2Free) SectionCard {
             Label("Your zone 2")
             SwitchRow(
                 "Use 60–70% of max heart rate",
@@ -114,7 +127,7 @@ fun Zone2Screen(
             }
         }
 
-        SectionCard {
+        if (!s.zone2Free) SectionCard {
             Label("Elevated heart rate today?")
             SwitchRow(
                 "Raise my zone today",
@@ -135,10 +148,23 @@ fun Zone2Screen(
 
         SectionCard {
             Label("Session")
-            Stepper("Time in zone 2", mmss(s.zone2Sec),
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Length", Modifier.weight(1f))
+                Choice("Time goal", !s.zone2Open) { set { it.copy(zone2Open = false) } }
+                Choice("Open-ended", s.zone2Open) { set { it.copy(zone2Open = true) } }
+            }
+            if (!s.zone2Open) Stepper(if (s.zone2Free) "Time" else "Time in zone 2", mmss(s.zone2Sec),
                 onMinus = { set { it.copy(zone2Sec = (it.zone2Sec - 5 * 60).coerceAtLeast(5 * 60)) } },
                 onPlus = { set { it.copy(zone2Sec = (it.zone2Sec + 5 * 60).coerceAtMost(180 * 60)) } })
-            Text(
+            if (s.zone2Open) Text(
+                "No goal: the clock runs until you tap FINISH AND SAVE.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (s.zone2Free) Text(
+                "The clock counts up from GO" + (if (s.zone2Open) "." else " and the session ends at the time you set.") +
+                    " With a machine connected, distance and pace are recorded too.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) else Text(
                 "The clock counts up only while your heart rate is in the zone, and the session ends when it reaches " +
                     "the zone 2 time. Time below or above the zone doesn't count. Once you've reached the zone, if your heart rate stays below ${s.zone2LowNow} or above ${s.zone2HighNow} for " +
                     "10 seconds, you hear two rising notes and \"Too low, speed up\", or two falling notes and \"Too high, " +
@@ -150,7 +176,9 @@ fun Zone2Screen(
         }
 
         Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(64.dp)) {
-            Text("START  ·  ${mmss(s.zone2Sec)} at ${s.zone2LowNow}–${s.zone2HighNow}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            val length = if (s.zone2Open) "open-ended" else mmss(s.zone2Sec)
+            Text(if (s.zone2Free) "START  ·  $length" else "START  ·  $length at ${s.zone2LowNow}–${s.zone2HighNow}",
+                fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
 
         if (list.isNotEmpty()) {
@@ -159,7 +187,8 @@ fun Zone2Screen(
                 list.take(6).forEach { z ->
                     Column(Modifier.fillMaxWidth().clickable { onOpen(z) }.padding(vertical = 4.dp)) {
                         Text("${z2Day.format(Date(z.startMillis))} · ${z.shape}", fontWeight = FontWeight.SemiBold)
-                        val pct = (z.zone2Pct?.let { "$it% in zone" } ?: "no heart rate") +
+                        val pct = (if (z.zone2Free) "free" + (if (z.avgHr > 0) " · ${z.zone2Pct ?: 0}% in zone 2" else "")
+                            else z.zone2Pct?.let { "$it% in zone" } ?: "no heart rate") +
                             (z.zone2Meters?.let { " · " + com.laurio.slamlog.data.Units.distance(z.zone2On!!, it) } ?: "") +
                             (z.zone2Pace?.let { " · " + com.laurio.slamlog.data.Units.paceText(z.zone2On!!, it) } ?: "")
                         val hr = if (z.avgHr > 0) " · avg ${z.avgHr} bpm" else ""

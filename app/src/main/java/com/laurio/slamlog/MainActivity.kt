@@ -238,12 +238,13 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 val act = when (historyBack) { Screen.ROWING -> Activity.ROW; Screen.RUN -> Activity.RUN; Screen.BIKE -> Activity.BIKE; Screen.ZONE2 -> Activity.ZONE2; else -> Activity.SLAM }
                 val list = sessions.filter { it.activity == act }
                 HistoryScreen(
-                    sessions = list,
+                    allSessions = list,
                     onOpen = { shown = it; summaryBack = Screen.HISTORY; screen = Screen.SUMMARY },
                     onTrends = if (act == Activity.ZONE2) null else if (act.isMachine) ({ machineActivity = act; rowTrendsBack = Screen.HISTORY; screen = Screen.ROW_TRENDS })
                     else ({ trendsBack = Screen.HISTORY; screen = Screen.TRENDS }),
                     onExport = { vm.exportCsvFile(list) },
                     title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY"; Activity.BIKE -> "BIKE HISTORY"; Activity.ZONE2 -> "ENDURANCE HISTORY" },
+                    machineFilter = act == Activity.ZONE2,
                     onBack = { screen = historyBack },
                 )
             }

@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,14 +41,19 @@ private val dayFmt = SimpleDateFormat("EEE, MMM d, yyyy · h:mm a", Locale.US)
 
 @Composable
 fun HistoryScreen(
-    sessions: List<Session>,
+    allSessions: List<Session>,
     onOpen: (Session) -> Unit,
     /** Null hides "See trends". */
     onTrends: (() -> Unit)?,
     onExport: () -> File,
     title: String = "HISTORY",
+    /** Endurance: show a machine filter (All · None · Rower · Treadmill · Bike). */
+    machineFilter: Boolean = false,
     onBack: () -> Unit,
 ) {
+    var machine by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("all") }
+    val sessions = if (!machineFilter || machine == "all") allSessions
+        else allSessions.filter { (it.zone2Machine.ifEmpty { "none" }) == machine }
     val context = LocalContext.current
     BackHandler(onBack = onBack)
     LazyColumn(
@@ -58,6 +66,14 @@ fun HistoryScreen(
                 Text(title, fontSize = 26.sp, fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                 TextButton(onClick = onBack) { Text("Back") }
+            }
+        }
+        if (machineFilter && allSessions.isNotEmpty()) item {
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("all" to "All", "none" to "None", "row" to "Rower", "run" to "Treadmill", "bike" to "Bike").forEach { (k, label) ->
+                    Choice(label, machine == k) { machine = k }
+                }
             }
         }
         if (sessions.isEmpty()) {

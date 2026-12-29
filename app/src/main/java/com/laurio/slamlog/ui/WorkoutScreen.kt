@@ -94,7 +94,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     val (phaseText, phaseColor) = when (ui.phase) {
         Phase.GET_READY -> "GET READY" to Amber
         Phase.WARMUP -> "WARM-UP" to Amber
-        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.BIKE -> "RIDE"; Activity.ZONE2 -> if (ui.zone2) "ZONE 2" else "ENDURANCE" }) to (if (ui.zone2) zone2Color(ui.zone2Side) else Orange)
+        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.BIKE -> "RIDE"; Activity.ZONE2 -> if (ui.zone2Free) "ENDURANCE" else "ZONE 2" }) to (if (ui.zone2 && !ui.zone2Free) zone2Color(ui.zone2Side) else Orange)
         Phase.REST -> "REST" to Mint
         Phase.RECOVERY -> "RECOVERY CHECK" to Sky
         else -> "" to MaterialTheme.colorScheme.onSurface
@@ -249,9 +249,12 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             Phase.WORK -> if (ui.zone2 && ui.zone2Waiting) {
                 Zone2RaiseRow(ui, vm) // nothing to finish yet; End workout below cancels
             } else if (ui.zone2) {
-                Zone2RaiseRow(ui, vm)
-                OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text("Finish zone 2 now and save")
+                if (!ui.zone2Free) Zone2RaiseRow(ui, vm)
+                // Open-ended: this is how the session ends, so it's the main button.
+                if (ui.intervalSec == 0) Button(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                    Text("FINISH AND SAVE", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                } else OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text(if (ui.zone2Free) "Finish now and save" else "Finish zone 2 now and save")
                 }
             } else if (ui.machine && ((ui.rowLive && !ui.rowerLost) || ui.intervalSec > 0)) {
                 // The rower ends the interval; this is just a way out.
@@ -347,7 +350,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         if (ui.rowerLost) RowerLostBanner(ui)
         if (ui.zone2 && landscape && ui.phase == Phase.WORK) Unit // shown at the top of the left column
         else if (ui.zone2) Text(
-            "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm" + (if (ui.zone2Raise > 0) " (+${ui.zone2Raise})" else "") + " · ${mmss(ui.intervalSec)}",
+            zone2Subtitle(ui),
             style = MaterialTheme.typography.titleMedium,
         ) else Text(
             (if (ui.baseline) "Baseline test · " else "") +
@@ -363,7 +366,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
             // Zone 2 sideways: the clock fills the left; status and both buttons on the right. Nothing scrolls.
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm" + (if (ui.zone2Raise > 0) " (+${ui.zone2Raise})" else "") + " · ${mmss(ui.intervalSec)}",
+                    Text(zone2Subtitle(ui),
                         style = MaterialTheme.typography.titleMedium)
                     Zone2ClockCard(ui, Modifier.fillMaxWidth().weight(1f))
                 }
@@ -372,11 +375,11 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Zone2Status(ui, bpm)
                     if (ui.feed == Activity.RUN) InclineRow(ui, vm)
-                    Zone2RaiseRow(ui, vm)
+                    if (!ui.zone2Free) Zone2RaiseRow(ui, vm)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!ui.zone2Waiting) {
                             OutlinedButton(onClick = { vm.endSet() }, modifier = Modifier.weight(1f).height(52.dp)) {
-                                Text("Finish zone 2 now and save", textAlign = TextAlign.Center)
+                                Text(if (ui.intervalSec == 0) "Finish and save" else if (ui.zone2Free) "Finish now and save" else "Finish zone 2 now and save", textAlign = TextAlign.Center)
                             }
                         }
                         TextButton(
@@ -478,16 +481,21 @@ private fun Zone2RaiseRow(ui: WorkoutUi, vm: WorkoutViewModel) {
 /** Time in zone 2 counting up to the goal (0:00 until the zone is first reached), with a progress bar. */
 @Composable
 private fun Zone2Clock(ui: WorkoutUi, big: TextUnit) {
-    val color = if (ui.zone2Waiting) MaterialTheme.colorScheme.onSurfaceVariant else zone2Color(ui.zone2Side)
-    Text(if (ui.zone2Waiting) "0:00" else mmss(ui.zone2InSec), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+    val free = ui.zone2Free
+    val color = if (free) Orange else if (ui.zone2Waiting) MaterialTheme.colorScheme.onSurfaceVariant else zone2Color(ui.zone2Side)
+    // Free: elapsed time. Zone 2: time in the zone.
+    val clock = if (free) ui.setElapsedSec else ui.zone2InSec
+    val goal = if (ui.intervalSec > 0) "of ${mmss(ui.intervalSec)}" else "no time limit"
+    Text(if (ui.zone2Waiting && !free) "0:00" else mmss(clock), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         fontSize = big, lineHeight = big, fontWeight = FontWeight.Black, color = color, maxLines = 1)
     Text(
-        if (ui.zone2Waiting) "of ${mmss(ui.intervalSec)} · starts when you reach ${ui.zone2Low} bpm"
-        else "of ${mmss(ui.intervalSec)} in zone 2" + if (ui.zone2Side != 0) " · paused" else "",
+        if (free) goal + if (ui.intervalSec == 0) " · tap Finish when you're done" else ""
+        else if (ui.zone2Waiting) "$goal · starts when you reach ${ui.zone2Low} bpm"
+        else "$goal in zone 2".replace("no time limit in zone 2", "in zone 2 · no time limit") + if (ui.zone2Side != 0) " · paused" else "",
         Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    androidx.compose.material3.LinearProgressIndicator(
-        progress = { (ui.zone2InSec.toFloat() / ui.intervalSec.coerceAtLeast(1)).coerceIn(0f, 1f) },
+    if (ui.intervalSec > 0) androidx.compose.material3.LinearProgressIndicator(
+        progress = { (clock.toFloat() / ui.intervalSec.coerceAtLeast(1)).coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(8.dp),
         color = Mint,
     )
@@ -516,6 +524,10 @@ private fun Zone2ClockCard(ui: WorkoutUi, modifier: Modifier) {
 /** The IN ZONE / TOO LOW / TOO HIGH banner, the zone bar, and to go · in zone % · elapsed. */
 @Composable
 private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
+    if (ui.zone2Free) {
+        FreeStatus(ui, bpm)
+        return
+    }
     if (ui.zone2Waiting) {
         Box(
             Modifier
@@ -559,7 +571,7 @@ private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
     Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
     val total = ui.zone2InSec + ui.zone2OutSec
     Row(Modifier.padding(top = 4.dp)) {
-        Stat("to go", mmss((ui.intervalSec - ui.zone2InSec).coerceAtLeast(0)), Modifier.weight(1f), color = Mint)
+        if (ui.intervalSec > 0) Stat("to go", mmss((ui.intervalSec - ui.zone2InSec).coerceAtLeast(0)), Modifier.weight(1f), color = Mint)
         Stat("in zone %", if (total > 0) "${(100.0 * ui.zone2InSec / total).roundToInt()}%" else "—", Modifier.weight(1f))
         Stat("elapsed", mmss(ui.setElapsedSec), Modifier.weight(1f))
     }
@@ -569,6 +581,43 @@ private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
         Text(Units.distance(on, ui.rowMeters) + " since reaching the zone", color = Sky, fontWeight = FontWeight.SemiBold)
         MachineStats(ui)
     }
+}
+
+/** Endurance, Free target: heart rate and its zone (no alerts), time to go, and the machine's readings. */
+@Composable
+private fun FreeStatus(ui: WorkoutUi, bpm: Int?) {
+    val s = ui.maxHr
+    val zone = if (bpm != null && s > 0) com.laurio.slamlog.workout.Physiology.zone(bpm, s) else null
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background((zone?.let { zoneColor(it) } ?: Color(0xFF9CA3AF)).copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (bpm != null) "$bpm BPM" else "NO HEART RATE", fontSize = 28.sp, fontWeight = FontWeight.Black,
+                color = zone?.let { zoneColor(it) } ?: Color(0xFF9CA3AF))
+            Text(if (zone != null && zone > 0) "Zone $zone" else if (bpm == null) "Check the strap" else "Below zone 1",
+                color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+    Row(Modifier.padding(top = 4.dp)) {
+        if (ui.intervalSec > 0) Stat("to go", mmss((ui.intervalSec - ui.setElapsedSec).coerceAtLeast(0)), Modifier.weight(1f), color = Mint)
+        Stat("in zone 2", mmss(ui.zone2InSec), Modifier.weight(1f))
+        Stat("elapsed", mmss(ui.setElapsedSec), Modifier.weight(1f))
+    }
+    val on = ui.feed
+    if (on != null && ui.rowLive) {
+        Text(Units.distance(on, ui.rowMeters), color = Sky, fontWeight = FontWeight.SemiBold)
+        MachineStats(ui)
+    }
+}
+
+/** The line under the header: "Zone 2 · 118–135 bpm (+10) · 45:00", or "Endurance · free · no time limit". */
+private fun zone2Subtitle(ui: WorkoutUi): String {
+    val length = if (ui.intervalSec > 0) mmss(ui.intervalSec) else "no time limit"
+    return if (ui.zone2Free) "Endurance · free · $length"
+    else "Zone 2 · ${ui.zone2Low}–${ui.zone2High} bpm" + (if (ui.zone2Raise > 0) " (+${ui.zone2Raise})" else "") + " · $length"
 }
 
 @Composable

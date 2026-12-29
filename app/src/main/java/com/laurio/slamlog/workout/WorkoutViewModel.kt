@@ -95,6 +95,10 @@ data class WorkoutUi(
     val zone2Waiting: Boolean = false,
     /** Zone 2: bpm the zone is raised for an elevated heart rate day (changeable mid-workout). */
     val zone2Raise: Int = 0,
+    /** Endurance with the Free target: plain clock, no zone alerts. */
+    val zone2Free: Boolean = false,
+    /** Max heart rate, for showing the zone during a Free endurance session. */
+    val maxHr: Int = 0,
 ) {
     val zone2: Boolean get() = activity == Activity.ZONE2
 }
@@ -428,11 +432,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 ballWeightLbs = 0,
                 autoCount = false,
                 activity = Activity.ZONE2,
-                intervalSec = s.zone2Sec,
+                // 0 = open-ended: no goal, he taps Finish.
+                intervalSec = if (s.zone2Open) 0 else s.zone2Sec,
+                zone2Free = s.zone2Free,
                 zone2Low = s.zone2LowNow,
                 zone2High = s.zone2HighNow,
                 zone2Machine = when (s.zone2Machine) { "row" -> Activity.ROW; "run" -> Activity.RUN; "bike" -> Activity.BIKE; else -> null },
-                zone2ElevatedBpm = s.zone2Raise,
+                zone2ElevatedBpm = if (s.zone2Free) 0 else s.zone2Raise,
             ),
         )
     }
@@ -450,7 +456,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
      * the taps stop.
      */
     fun adjustZone2Raise(delta: Int) {
-        if (!zone2) return
+        if (!zone2 || cfg.zone2Free) return
         val old = cfg.zone2ElevatedBpm
         // From the normal zone, the first + goes straight to your usual raise; after that, 1 bpm per tap.
         val usual = _settings.value.zone2ElevatedBpm.coerceIn(1, Z2_MAX_RAISE)
@@ -524,11 +530,18 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2Low = cfg.zone2Low,
             zone2High = cfg.zone2High,
             zone2Raise = cfg.zone2ElevatedBpm,
+            zone2Free = cfg.zone2Free,
+            maxHr = _settings.value.maxHr,
             inclineTenths = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0,
             feed = feed,
         )
         if (zone2) {
-            speaker.say("Get ready for zone 2. ${spokenTime(cfg.intervalSec)} between ${cfg.zone2Low} and ${cfg.zone2High}.", interrupt = true)
+            val length = if (cfg.intervalSec > 0) spokenTime(cfg.intervalSec) else "No time limit, tap Finish when you're done"
+            speaker.say(
+                if (cfg.zone2Free) "Get ready. $length."
+                else "Get ready for zone 2. ${if (cfg.intervalSec > 0) "$length between" else "$length. Zone"} ${cfg.zone2Low} ${if (cfg.intervalSec > 0) "and" else "to"} ${cfg.zone2High}.",
+                interrupt = true,
+            )
         } else if (machine) {
             val each = if (cfg.intervalSec > 0) spokenTime(cfg.intervalSec) else Units.spokenDistance(cfg.activity, cfg.distanceM)
             speaker.say("Get ready${if (baseline) " for your baseline test" else ""}. ${cfg.sets} intervals of $each.", interrupt = true)
@@ -559,8 +572,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         Phase.GET_READY -> "Get ready · ${u.secondsLeft} s"
         Phase.WARMUP -> "Warm-up · ${mmss(u.secondsLeft)} left"
         Phase.WORK ->
-            if (u.zone2 && u.zone2Waiting) "Zone 2 · clock starts at ${u.zone2Low} bpm"
-            else if (u.zone2) "Zone 2 · ${mmss(u.zone2InSec)} of ${mmss(u.intervalSec)} · " + when (u.zone2Side) {
+            if (u.zone2 && u.zone2Free) "Endurance · ${mmss(u.setElapsedSec)}" + (if (u.intervalSec > 0) " of ${mmss(u.intervalSec)}" else "")
+            else if (u.zone2 && u.zone2Waiting) "Zone 2 · clock starts at ${u.zone2Low} bpm"
+            else if (u.zone2) "Zone 2 · ${mmss(u.zone2InSec)}${if (u.intervalSec > 0) " of ${mmss(u.intervalSec)}" else ""} · " + when (u.zone2Side) {
                 -1 -> "too low"; 1 -> "too high"; 0 -> "in zone"; else -> "no heart rate"
             }
             else if (u.machine) "Interval ${u.setNumber} of ${u.totalSets} · " + when {
@@ -789,6 +803,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             bpm > cfg.zone2High -> 1
             else -> 0
         }
+        // Free: the clock runs from GO and there are no zone alerts (zone time is still counted).
+        if (cfg.zone2Free) z2Reached = true
         if (!z2Reached && side == 0) {
             z2Reached = true
             z2Alerted = false
@@ -815,6 +831,18 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         if (feed == Activity.RUN) { inclineSum += inclineNow; inclineSecs++ }
         val elapsed = base.setElapsedSec + 1
         when (side) { -1 -> z2Below++; 1 -> z2Above++; 0 -> z2In++ }
+        if (cfg.zone2Free) {
+            // Plain clock: elapsed time against the goal, if there is one.
+            _ui.value = base.copy(setElapsedSec = elapsed, zone2Side = side, zone2Waiting = false,
+                zone2InSec = z2In, zone2OutSec = z2Below + z2Above)
+            if (cfg.intervalSec > 0) {
+                val left = cfg.intervalSec - elapsed
+                if (left == 60 && cfg.intervalSec > 120) speaker.say("One minute to go.")
+                if (left in 1..3) speaker.beepShort()
+                if (left <= 0) endSet()
+            } else if (elapsed % 900 == 0) speaker.say("${spokenTime(elapsed)}.")
+            return
+        }
         if (side == null || side == 0) {
             if (side == 0 && z2Alerted) speaker.say("Back in zone 2.")
             if (side == 0) z2Alerted = false
@@ -843,7 +871,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2OutSec = z2Below + z2Above,
         )
         // The clock is time in the zone: it only moves (and only counts down to the end) while in zone 2.
-        if (side == 0) {
+        if (side == 0 && cfg.intervalSec > 0) {
             val left = cfg.intervalSec - z2In
             if (left == 60 && cfg.intervalSec > 120) speaker.say("One minute to go.")
             if (left in 1..3) speaker.beepShort()
@@ -894,7 +922,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         speaker.beepLong()
         val word = if (machine) "interval" else "set"
         if (zone2) {
-            speaker.say("Go! The clock only runs in zone 2, from ${cfg.zone2Low}.")
+            speaker.say(if (cfg.zone2Free) "Go!" else "Go! The clock only runs in zone 2, from ${cfg.zone2Low}.")
         } else if (cfg.activity == Activity.RUN) {
             // Tell him the treadmill speed to set for the run.
             val sp = if (cfg.speedTenthsMph > 0) " Speed ${spokenSpeed(cfg.speedTenthsMph)}." else ""
@@ -1102,7 +1130,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun spokenTime(sec: Int): String =
-        if (sec < 60) "$sec seconds" else if (sec % 60 == 0) "${sec / 60} minutes".replace("1 minutes", "1 minute")
+        if (sec < 60) "$sec seconds" else if (sec % 60 == 0) (if (sec == 60) "1 minute" else "${sec / 60} minutes")
         else "${sec / 60} ${if (sec / 60 == 1) "minute" else "minutes"} ${sec % 60}"
 
     /** Fill in heart rate recovery for the set that just ended. */
@@ -1180,6 +1208,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2AboveSec = z2Above,
             zone2ElevatedBpm = if (zone2) cfg.zone2ElevatedBpm else 0,
             zone2Machine = if (zone2) cfg.zone2Machine?.key ?: "none" else "",
+            zone2Free = zone2 && cfg.zone2Free,
         )
         sessionStore.save(session)
         _sessions.value = sessionStore.load()
@@ -1197,7 +1226,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             // Delayed so it doesn't talk over the bell.
             viewModelScope.launch {
                 delay(Speaker.BELL_MS + 150L)
-                speaker.say("Done. ${spokenTime(session.sets.sumOf { it.durationSec })} of zone 2.$pct$dist$cal How hard was it? Rate it on screen.", interrupt = true)
+                val time = spokenTime(session.sets.sumOf { it.durationSec })
+                speaker.say("Done. " + (if (cfg.zone2Free) "$time.$dist$cal" else "$time of zone 2.$pct$dist$cal") +
+                    " How hard was it? Rate it on screen.", interrupt = true)
             }
             return
         }

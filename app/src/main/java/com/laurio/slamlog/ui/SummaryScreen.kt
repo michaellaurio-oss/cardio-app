@@ -65,7 +65,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             Text(if (z2) "ENDURANCE" else if (run) "WALK / RUN" else if (bike) "BIKE" else if (row) "ROWING" else "WORKOUT", fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
             Text(dateFmt.format(Date(session.startMillis)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                (if (z2) "Zone 2 · " else if (run) "Walk/run${if (session.baseline) " baseline test" else ""} · "
+                (if (z2 && session.zone2Free) "Endurance · " else if (z2) "Zone 2 · " else if (run) "Walk/run${if (session.baseline) " baseline test" else ""} · "
                 else if (bike) "Bike${if (session.baseline) " baseline test" else ""} · "
                 else if (row) "Rowing${if (session.baseline) " baseline test" else ""} · " else if (session.baseline) "Baseline test · " else "Training · ") + session.shape +
                     if (!session.completed) " · ended early" else "",
@@ -110,7 +110,11 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
 
         if (z2) SectionCard {
             val pct = session.zone2Pct
-            Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+            if (session.zone2Free) Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+                Text(mmss(session.sets.sumOf { it.durationSec }), fontSize = 56.sp, fontWeight = FontWeight.Black, color = Orange)
+                Text("  free" + (pct?.let { " · $it% in zone 2" } ?: ""), Modifier.padding(bottom = 10.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Row(verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
                 Text(pct?.let { "$it%" } ?: "—", fontSize = 56.sp, fontWeight = FontWeight.Black, color = Mint)
                 Text("  in zone 2 (${session.zone2LowBpm}–${session.zone2HighBpm} bpm)", Modifier.padding(bottom = 10.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -214,7 +218,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
         if (hasHr) {
             SectionCard {
                 Label("Heart rate")
-                if (z2 && session.zone2LowBpm > 0) {
+                if (z2 && !session.zone2Free && session.zone2LowBpm > 0) {
                     HrChart(session.hrSamples, maxHr, zone2 = session.zone2LowBpm to session.zone2HighBpm)
                     // Legend for the three bands.
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
@@ -225,7 +229,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 } else HrChart(session.hrSamples, maxHr)
             }
             SectionCard {
-                Label(if (z2) "Time in zones (after the timer started)" else "Time in zones")
+                Label(if (z2 && !session.zone2Free) "Time in zones (after the timer started)" else "Time in zones")
                 ZoneBars(session.zoneSec)
             }
         }
