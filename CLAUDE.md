@@ -114,6 +114,18 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   `Zone2Screen` has the Machine choice and `MachineLink` (connect/find/reconnect). Michael chose this over putting
   zone 2 under Rowing and Walk/Run (one home, shared settings, "None" for other exercise); Walk/Run keeps its name.
   No baselines or trends for zone 2.
+- Screen layout (Dec 2026 restructure): `StartScreen` offers Slam Ball · Intervals · Endurance. Intervals =
+  `RowingScreen` / `RunScreen` / `BikeScreen`, each topped by `IntervalsHeader` (Rower · Walk/Run · Bike,
+  `UserSettings.intervalMachine` remembers the last; MainActivity `pickMachine`). Endurance = `Zone2Screen`
+  (title ENDURANCE; `Activity.ZONE2` key stays "zone2"). Step 2, not built yet: Endurance target Zone 2 or Free
+  (plain clock, no zone alerts) and open-ended length.
+- Bike (`Activity.BIKE`, `isMachine`): YOSUDA-BK-xxxx, fw 0.1.20, FTMS Indoor Bike Data 0x2AD2 alternating two
+  packets: flags 0x0057 (avg speed, cadence u16/2 rpm, total distance u24 m, power s16 W) and 0x0b00-ish `00 0b`
+  (speed u16/100 km/h, energy, HR 0, elapsed). `RowerManager(kind = BIKE)` (`vm.bike`, `parseBike` merges both
+  with the last reading); cadence goes in `RowerData.strokeRate` → `SetResult.avgSpm`. No resistance sent: the
+  set value is recorded. Settings are a `MachineBaseline` (`UserSettings.bikeSetup`, JSON pref), started by
+  `startBike()`; `bikeBaseline` for the test (`startMachineBaseline(BIKE)`). `Units.miles(a)` covers RUN and BIKE;
+  `Units.paceText` shows the bike as mph. Drop warning (`checkRower`) covers ROW and BIKE feeds. Zone 2 machine "bike".
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
   average of the previous 3, under 2% = "about the same". Power per heartbeat = `avgWatts / avgHr`.
   Reuses `TrendChart`/`Choice`/`Legend` (internal in TrendsScreen.kt) and `HalfTable`.

@@ -1,10 +1,11 @@
 # Cardio Log
 
-An Android app for slam ball, rowing machine, treadmill walk/run and zone 2 workouts, built around a Bluetooth
+An Android app for slam ball, interval (rower, treadmill walk/run, exercise bike) and endurance workouts, built around a Bluetooth
 chest strap (COOSPO H808S, or any strap that uses the standard Bluetooth Heart Rate service). For slam
 ball it counts slams by listening through the microphone; for rowing it runs your intervals and reads
 the rower over Bluetooth; for walk/run it runs run and walk intervals and calls out the treadmill speeds;
-for zone 2 it alerts you whenever your heart rate drifts below or above the zone.
+for the bike it reads speed, cadence, watts and distance; for endurance (zone 2) it alerts you whenever your
+heart rate drifts below or above the zone.
 Every workout coaches with voice and beeps, and tracks how fast your heart rate recovers after each set
 or interval. (It started as "Slam Log".)
 
@@ -81,11 +82,29 @@ so they can't answer "is my recovery improving?" on their own. The **baseline te
 - Any workout can be **locked** from its summary screen; a locked workout has no delete button until
   you unlock it. Finished baseline tests are locked automatically. History marks them LOCKED.
 
-## Rowing machine
+## The first screen: Slam Ball · Intervals · Endurance
 
-The first screen connects the heart rate strap and offers two workouts: **Slam Ball** (everything
-above, unchanged) and **Rowing Machine**. History and settings belong to each workout, so they're on
-the Slam Ball and Rowing screens rather than the first screen.
+The first screen connects the heart rate strap and offers three workouts: **Slam Ball** (everything
+above), **Intervals** and **Endurance**. **Intervals** opens with a machine choice at the top:
+**Rower · Walk/Run · Bike**. Each machine keeps its own settings, connection, baseline test, history and
+trends, and Intervals opens on the machine you used last. History and settings belong to each workout,
+so they're on those screens rather than the first screen.
+
+## Bike (Intervals → Bike)
+
+- For an exercise bike that speaks the standard Bluetooth fitness machine format (tested with a YOSUDA
+  bike, "YOSUDA-BK-…"). Connect it on the Bike screen (Find bike; pedal to wake its display first).
+- Intervals by **time** (default 6 × 3:00) or **distance** (quarter-mile steps), **resistance** (set the
+  same number on the bike's knob: the bike doesn't send it), **warm-up**, **recovery target** and rest
+  until your heart rate recovers, like rowing.
+- During a ride: mph, rpm and watts live, distance intervals end by themselves when the bike is connected,
+  and a warning if the bike's Bluetooth drops. Each interval ends with the bell and its distance and
+  average speed.
+- Summary: miles, average mph, rpm, average and best watts, and per-interval mph, rpm and time to target.
+- Its own **Baseline test**, **History** and **Trends** (recovery, average speed, power per heartbeat,
+  cadence, miles per week).
+
+## Rowing machine (Intervals → Rower)
 
 - Intervals by **distance** or by **time**. Set **intervals**, **distance each** (or **time each**),
   **resistance** and rest on the Rowing screen, the same as you
@@ -161,17 +180,18 @@ run time or distance, run and walk speed, incline, walk, target), the same "is m
 verdict, and the same Baseline trends screen (test vs. test). Only tests that match the current
 baseline settings are compared; finished baseline tests are locked by default.
 
-## Zone 2
+## Endurance (zone 2)
 
-**ZONE 2** on the first screen is one steady session (any exercise: rower, treadmill, bike) that keeps
+**ENDURANCE** on the first screen (it was called Zone 2) is one steady session (any exercise: rower, treadmill, bike) that keeps
 your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
 limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours).
 
-- **Machine: None · Rower · Treadmill.** Pick the rower or treadmill and connect it right on the Zone 2
+- **Machine: None · Rower · Treadmill · Bike.** Pick a machine and connect it right on the Endurance
   screen: from when you first reach the zone it records distance and pace (rower: meters, pace /500 m,
-  stroke rate, watts; treadmill: belt speed, miles, pace /mi, and the incline you log with − / +). The
+  stroke rate, watts; treadmill: belt speed, miles, pace /mi, and the incline you log with − / +; bike:
+  miles, average mph, rpm, watts). The
   summary and history show them, so you can see whether the same heart rate carries you farther over the
-  weeks. "None" is heart rate only, for a bike, shiko or a walk outside. Zone 2 workouts from before the
+  weeks. "None" is heart rate only, for shiko or a walk outside. Zone 2 workouts from before the
   machine choice are counted as treadmill.
 - **Elevated heart rate today?** When stress or poor sleep push your heart rate up, switch on "Raise my
   zone today" and both limits go up by 10 bpm (adjustable, 3–25). It applies today only and switches itself
