@@ -226,7 +226,12 @@ class RowerProbe(context: Context) {
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             handler.post {
-                log("Write to ${short(c.uuid)}: " + if (status == BluetoothGatt.GATT_SUCCESS) "accepted" else "refused (code $status)")
+                // The Sole replies go out every second: only note their first few confirmations, and failures.
+                val sole = c.uuid == SOLE_WRITE
+                if (sole) soleAcks++
+                if (!sole || soleAcks <= 4 || status != BluetoothGatt.GATT_SUCCESS) {
+                    log("Write to ${short(c.uuid)}: " + if (status == BluetoothGatt.GATT_SUCCESS) "accepted" else "refused (code $status)")
+                }
             }
         }
 
@@ -325,6 +330,7 @@ class RowerProbe(context: Context) {
     fun soleHello() = writeSole(SOLE_HELLO, "hello (f0)", logIt = true)
 
     private var soleWrites = 0
+    private var soleAcks = 0
 
     private fun writeSole(bytes: ByteArray, what: String, logIt: Boolean = false) {
         val g = gatt ?: return
