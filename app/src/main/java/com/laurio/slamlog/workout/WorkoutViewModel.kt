@@ -99,6 +99,9 @@ data class WorkoutUi(
     val zone2Free: Boolean = false,
     /** Max heart rate, for showing the zone during a Free endurance session. */
     val maxHr: Int = 0,
+    /** Outdoors: meters climbed so far, and whether GPS has a good fix. */
+    val climbM: Int = 0,
+    val gpsFix: Boolean = false,
 ) {
     val zone2: Boolean get() = activity == Activity.ZONE2
 }
@@ -123,6 +126,12 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     val treadmill = RowerManager(app, settingsStore, RowerManager.Kind.TREADMILL)
     /** Exercise bike (YOSUDA): FTMS Indoor Bike Data, its own saved address. */
     val bike = RowerManager(app, settingsStore, RowerManager.Kind.BIKE)
+    /** Outdoors: the phone's GPS and barometer (Endurance → Outdoor). */
+    val outdoor = com.laurio.slamlog.gps.OutdoorTracker(app)
+    /** Outdoors: seconds moving, and elevation every 10 s, from when the session starts counting. */
+    private var movingSec = 0
+    private val elevSamples = mutableListOf<Int>()
+    private var outdoorSec = 0
 
     /** The machine the current workout uses. */
     private val activeMachine: RowerManager get() = managerFor(feed)
@@ -140,7 +149,14 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         else -> null
     }
 
-    private fun machineConnected() = activeMachine.state.value == RowerManager.State.CONNECTED
+    private fun machineConnected() =
+        if (feed == Activity.OUTDOOR) outdoor.state.value == com.laurio.slamlog.gps.OutdoorTracker.State.FIX
+        else activeMachine.state.value == RowerManager.State.CONNECTED
+
+    /** Leaving the Endurance screen: switch GPS off unless a workout is using it. */
+    fun stopOutdoorIfIdle() {
+        if (_ui.value.phase == Phase.IDLE || _ui.value.phase == Phase.DONE) outdoor.stop()
+    }
     private val speaker = Speaker(app).also { it.voiceEnabled = _settings.value.voice }
     private val detector = SlamDetector(
         onSlam = { main.post { onSlam() } },
@@ -219,6 +235,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { rowMachine.data.collect { d -> if (d != null && feed == Activity.ROW) onRowerData(d) } }
         viewModelScope.launch { treadmill.data.collect { d -> if (d != null && feed == Activity.RUN) onRowerData(d) } }
         viewModelScope.launch { bike.data.collect { d -> if (d != null && feed == Activity.BIKE) onRowerData(d) } }
+        viewModelScope.launch { outdoor.data.collect { d -> if (d != null && feed == Activity.OUTDOOR) onRowerData(d) } }
     }
 
     /**
@@ -252,7 +269,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         d.watts?.takeIf { it > 0 }?.let { wattSamples += it }
         val mph = d.speedKmh?.let { it / 1.609344 }
         // Walk/run pace is per mile, from the belt speed.
-        val pace = if (feed == Activity.RUN || feed == Activity.BIKE) mph?.takeIf { it > 0.5 }?.let { (3600 / it).roundToInt() } else d.paceSec
+        val pace = if (feed == Activity.RUN || feed == Activity.BIKE || feed == Activity.OUTDOOR) mph?.takeIf { it > 0.5 }?.let { (3600 / it).roundToInt() } else d.paceSec
         _ui.value = u.copy(rowMeters = intervalMeters, rowLive = true, spm = d.strokeRate, paceSec = pace, watts = d.watts, speedMph = mph)
         if (cfg.distanceM > 0 && intervalMeters >= cfg.distanceM) endSet()
     }
@@ -425,6 +442,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     /** Start a zone 2 session: the clock counts up only while heart rate is in the zone, to the set time. */
     fun startZone2() {
         val s = _settings.value
+        if (s.zone2Machine == "outdoor") outdoor.start()
         startWorkout(
             WorkoutConfig(
                 sets = 1,
@@ -437,7 +455,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 zone2Free = s.zone2Free,
                 zone2Low = s.zone2LowNow,
                 zone2High = s.zone2HighNow,
-                zone2Machine = when (s.zone2Machine) { "row" -> Activity.ROW; "run" -> Activity.RUN; "bike" -> Activity.BIKE; else -> null },
+                zone2Machine = when (s.zone2Machine) {
+                    "row" -> Activity.ROW; "run" -> Activity.RUN; "bike" -> Activity.BIKE; "outdoor" -> Activity.OUTDOOR; else -> null
+                },
                 zone2ElevatedBpm = if (s.zone2Free) 0 else s.zone2Raise,
             ),
         )
@@ -499,6 +519,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         recovery60 = null
         z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
         z2Alerted = false; z2Reached = false; doneSaid = false
+        movingSec = 0; outdoorSec = 0; elevSamples.clear()
         inclineNow = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0
         rowerSeen = (feed == Activity.ROW || feed == Activity.BIKE) && machineConnected()
         rowerLostSec = 0
@@ -563,6 +584,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             getApplication(),
             mic = cfg.autoCount && detector.isRunning,
             bluetooth = hasBluetoothPermission(),
+            location = feed == Activity.OUTDOOR && outdoor.hasPermission(),
             text = statusText(_ui.value),
         )
     }
@@ -791,7 +813,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
      * alert then). After that: count time in / below / above the zone, and alert when heart rate has been
      * out for [Z2_ALERT_AFTER_SEC] in a row (again every [Z2_REPEAT_SEC] while it stays out).
      */
-    private fun zone2Tick(base: WorkoutUi, bpm: Int?) {
+    private fun zone2Tick(base0: WorkoutUi, bpm: Int?) {
+        val base = if (feed == Activity.OUTDOOR) base0.copy(
+            gpsFix = outdoor.state.value == com.laurio.slamlog.gps.OutdoorTracker.State.FIX,
+            climbM = if (z2Reached) outdoor.climb.value.roundToInt() else 0,
+        ) else base0
         // Strap not sending: say so after Z2_NO_HR_SEC, and again every minute.
         noHrSec = if (bpm == null) noHrSec + 1 else 0
         if (noHrSec == Z2_NO_HR_SEC || (noHrSec > Z2_NO_HR_SEC && (noHrSec - Z2_NO_HR_SEC) % 60 == 0)) {
@@ -804,12 +830,16 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             else -> 0
         }
         // Free: the clock runs from GO and there are no zone alerts (zone time is still counted).
-        if (cfg.zone2Free) z2Reached = true
+        if (cfg.zone2Free && !z2Reached) {
+            z2Reached = true
+            if (feed == Activity.OUTDOOR) outdoor.resetCounts()
+        }
         if (!z2Reached && side == 0) {
             z2Reached = true
             z2Alerted = false
             speaker.beepLong()
             speaker.say("Zone 2. Clock running.")
+            if (feed == Activity.OUTDOOR) outdoor.resetCounts()
         }
         if (z2Quiet > 0) z2Quiet--
         if (!z2Reached) {
@@ -831,6 +861,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         if (feed == Activity.RUN) { inclineSum += inclineNow; inclineSecs++ }
         val elapsed = base.setElapsedSec + 1
         when (side) { -1 -> z2Below++; 1 -> z2Above++; 0 -> z2In++ }
+        if (feed == Activity.OUTDOOR) {
+            // Moving time (over about 0.8 mph) and an elevation point every 10 s.
+            if ((base.speedMph ?: 0.0) > 0.8) movingSec++
+            if (outdoorSec++ % 10 == 0) outdoor.elevation.value?.let { elevSamples += it.roundToInt() }
+        }
         if (cfg.zone2Free) {
             // Plain clock: elapsed time against the goal, if there is one.
             _ui.value = base.copy(setElapsedSec = elapsed, zone2Side = side, zone2Waiting = false,
@@ -1160,6 +1195,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun cancel() {
         ticker?.cancel()
+        outdoor.stop()
         raiseSpeech?.cancel()
         stopService()
         detector.armed = false
@@ -1209,7 +1245,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2ElevatedBpm = if (zone2) cfg.zone2ElevatedBpm else 0,
             zone2Machine = if (zone2) cfg.zone2Machine?.key ?: "none" else "",
             zone2Free = zone2 && cfg.zone2Free,
+            climbM = if (feed == Activity.OUTDOOR) outdoor.climb.value.roundToInt() else 0,
+            descentM = if (feed == Activity.OUTDOOR) outdoor.descent.value.roundToInt() else 0,
+            movingSec = if (feed == Activity.OUTDOOR) movingSec else 0,
+            elevSamples = if (feed == Activity.OUTDOOR) elevSamples.toList() else emptyList(),
+            elevSource = if (feed != Activity.OUTDOOR) "" else if (outdoor.hasBarometer) "baro" else "gps",
         )
+        if (feed == Activity.OUTDOOR) outdoor.stop()
         sessionStore.save(session)
         _sessions.value = sessionStore.load()
         lastSession = session
@@ -1223,11 +1265,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         if (zone2) {
             val pct = session.zone2Pct?.let { " $it percent in zone 2." } ?: ""
             val dist = session.zone2Meters?.let { " " + Units.spokenDistance(session.zone2On!!, it) + "." } ?: ""
+            val climb = if (session.zone2On == Activity.OUTDOOR && session.climbM > 0)
+                " Climbed ${(session.climbM * Units.FEET_PER_METER).roundToInt()} feet." else ""
             // Delayed so it doesn't talk over the bell.
             viewModelScope.launch {
                 delay(Speaker.BELL_MS + 150L)
                 val time = spokenTime(session.sets.sumOf { it.durationSec })
-                speaker.say("Done. " + (if (cfg.zone2Free) "$time.$dist$cal" else "$time of zone 2.$pct$dist$cal") +
+                speaker.say("Done. " + (if (cfg.zone2Free) "$time.$dist$climb$cal" else "$time of zone 2.$pct$dist$climb$cal") +
                     " How hard was it? Rate it on screen.", interrupt = true)
             }
             return
@@ -1292,6 +1336,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         rowMachine.release()
         treadmill.release()
         bike.release()
+        outdoor.stop()
         speaker.shutdown()
     }
 

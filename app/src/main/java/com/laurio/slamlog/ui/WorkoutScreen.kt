@@ -94,7 +94,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     val (phaseText, phaseColor) = when (ui.phase) {
         Phase.GET_READY -> "GET READY" to Amber
         Phase.WARMUP -> "WARM-UP" to Amber
-        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.BIKE -> "RIDE"; Activity.ZONE2 -> if (ui.zone2Free) "ENDURANCE" else "ZONE 2" }) to (if (ui.zone2 && !ui.zone2Free) zone2Color(ui.zone2Side) else Orange)
+        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.BIKE -> "RIDE"; Activity.ZONE2, Activity.OUTDOOR -> if (ui.zone2Free) "ENDURANCE" else "ZONE 2" }) to (if (ui.zone2 && !ui.zone2Free) zone2Color(ui.zone2Side) else Orange)
         Phase.REST -> "REST" to Mint
         Phase.RECOVERY -> "RECOVERY CHECK" to Sky
         else -> "" to MaterialTheme.colorScheme.onSurface
@@ -428,7 +428,11 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 private fun MachineStats(ui: WorkoutUi) {
     Row {
         val on = ui.feed ?: ui.activity
-        if (on == Activity.BIKE) {
+        if (on == Activity.OUTDOOR) {
+            Stat("mph", ui.speedMph?.let { "%.1f".format(it) } ?: "—", Modifier.weight(1f), color = Sky)
+            Stat("pace /mi", ui.paceSec?.let { mmss(it) } ?: "—", Modifier.weight(1f))
+            Stat("climb", Units.feet(ui.climbM), Modifier.weight(1f))
+        } else if (on == Activity.BIKE) {
             Stat("mph", ui.speedMph?.let { "%.1f".format(it) } ?: "—", Modifier.weight(1f), color = Sky)
             Stat("rpm", ui.spm?.let { "${it.roundToInt()}" } ?: "—", Modifier.weight(1f))
             Stat("watts", ui.watts?.let { "$it" } ?: "—", Modifier.weight(1f))
@@ -444,7 +448,7 @@ private fun MachineStats(ui: WorkoutUi) {
 }
 
 /** What the machine is called, and the screen it's connected on. */
-internal fun machineName(a: Activity?): String = when (a) { Activity.RUN -> "Treadmill"; Activity.BIKE -> "Bike"; else -> "Rower" }
+internal fun machineName(a: Activity?): String = when (a) { Activity.RUN -> "Treadmill"; Activity.BIKE -> "Bike"; Activity.OUTDOOR -> "GPS"; else -> "Rower" }
 internal fun screenName(a: Activity?): String = when (a) { Activity.RUN -> "Walk/Run"; Activity.BIKE -> "Bike"; else -> "Rowing" }
 
 /** Zone 2 colors: blue when heart rate is too low, green in the zone, orange too high, grey without a reading. */
@@ -577,6 +581,7 @@ private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
     }
     // Zone 2 on a machine: distance since first reaching the zone, and the machine's live readings.
     val on = ui.feed
+    if (on == Activity.OUTDOOR && !ui.gpsFix) GpsSearching()
     if (on != null && ui.rowLive) {
         Text(Units.distance(on, ui.rowMeters) + " since reaching the zone", color = Sky, fontWeight = FontWeight.SemiBold)
         MachineStats(ui)
@@ -607,10 +612,17 @@ private fun FreeStatus(ui: WorkoutUi, bpm: Int?) {
         Stat("elapsed", mmss(ui.setElapsedSec), Modifier.weight(1f))
     }
     val on = ui.feed
+    if (on == Activity.OUTDOOR && !ui.gpsFix) GpsSearching()
     if (on != null && ui.rowLive) {
         Text(Units.distance(on, ui.rowMeters), color = Sky, fontWeight = FontWeight.SemiBold)
         MachineStats(ui)
     }
+}
+
+@Composable
+private fun GpsSearching() {
+    Text("Finding GPS… distance and speed wait for a good fix (heart rate keeps recording).",
+        color = Amber, style = MaterialTheme.typography.bodySmall)
 }
 
 /** The line under the header: "Zone 2 · 118–135 bpm (+10) · 45:00", or "Endurance · free · no time limit". */

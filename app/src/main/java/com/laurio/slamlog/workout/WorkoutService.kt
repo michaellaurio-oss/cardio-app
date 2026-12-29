@@ -70,12 +70,14 @@ class WorkoutService : Service() {
          * Start protecting the workout. [mic] / [bluetooth]: whether the mic is in use and the strap
          * permission is granted; Android 14+ only allows those foreground types with the permission.
          */
-        fun start(context: Context, mic: Boolean, bluetooth: Boolean, text: String) {
+        fun start(context: Context, mic: Boolean, bluetooth: Boolean, location: Boolean = false, text: String) {
             var types = 0
             if (Build.VERSION.SDK_INT >= 29) {
                 // Microphone type exists from Android 11; before that the mic needs no special type.
                 if (mic && Build.VERSION.SDK_INT >= 30) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 if (bluetooth) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                // Outdoors: GPS keeps working with the screen off.
+                if (location) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
                 if (types == 0 && Build.VERSION.SDK_INT >= 34) return // no allowed type: nothing to protect with
             }
             createChannel(context)

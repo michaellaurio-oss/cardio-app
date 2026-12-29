@@ -1,5 +1,12 @@
 package com.laurio.slamlog.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.horizontalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,16 +85,18 @@ fun Zone2Screen(
 
         SectionCard {
             Label("Machine")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("None", s.zone2Machine == "none") { set { it.copy(zone2Machine = "none") } }
                 Choice("Rower", s.zone2Machine == "row") { set { it.copy(zone2Machine = "row") } }
                 Choice("Treadmill", s.zone2Machine == "run") { set { it.copy(zone2Machine = "run") } }
                 Choice("Bike", s.zone2Machine == "bike") { set { it.copy(zone2Machine = "bike") } }
+                Choice("Outdoor (GPS)", s.zone2Machine == "outdoor") { set { it.copy(zone2Machine = "outdoor") } }
             }
             when (s.zone2Machine) {
                 "row" -> MachineLink(vm.rowMachine, "rower", "On the monitor choose Connect App first.")
                 "run" -> MachineLink(vm.treadmill, "treadmill", "Close the Sole app first. Log incline changes with Incline − / + during the workout.")
                 "bike" -> MachineLink(vm.bike, "bike", "Wake the bike's display and close any other bike app first.")
+                "outdoor" -> GpsLink(vm)
                 else -> Text("Heart rate only: shiko, a walk outside, anything steady.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -190,7 +199,8 @@ fun Zone2Screen(
                         val pct = (if (z.zone2Free) "free" + (if (z.avgHr > 0) " · ${z.zone2Pct ?: 0}% in zone 2" else "")
                             else z.zone2Pct?.let { "$it% in zone" } ?: "no heart rate") +
                             (z.zone2Meters?.let { " · " + com.laurio.slamlog.data.Units.distance(z.zone2On!!, it) } ?: "") +
-                            (z.zone2Pace?.let { " · " + com.laurio.slamlog.data.Units.paceText(z.zone2On!!, it) } ?: "")
+                            (z.zone2Pace?.let { " · " + com.laurio.slamlog.data.Units.paceText(z.zone2On!!, it) } ?: "") +
+                            (if (z.climbM > 0) " · ↑" + com.laurio.slamlog.data.Units.feet(z.climbM) else "")
                         val hr = if (z.avgHr > 0) " · avg ${z.avgHr} bpm" else ""
                         Text("$pct$hr", style = MaterialTheme.typography.bodySmall, color = Mint)
                     }
@@ -202,6 +212,49 @@ fun Zone2Screen(
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/** Outdoors: location permission, GPS status, and whether the phone has a barometer. */
+@Composable
+private fun GpsLink(vm: WorkoutViewModel) {
+    val t = vm.outdoor
+    var allowed by remember { mutableStateOf(t.hasPermission()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        allowed = t.hasPermission()
+        if (allowed) t.start()
+    }
+    // GPS runs while this screen is open (to get a fix before you start) and during the session; off otherwise.
+    DisposableEffect(allowed) {
+        if (allowed) t.start()
+        onDispose { vm.stopOutdoorIfIdle() }
+    }
+    val st by t.state.collectAsState()
+    val acc by t.accuracy.collectAsState()
+    val elev by t.elevation.collectAsState()
+    if (!allowed) {
+        Text("The app needs your location to measure distance, speed and elevation.", color = MaterialTheme.colorScheme.error)
+        Button(onClick = {
+            ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+        }) { Text("Allow location") }
+        Text("Choose \"While using the app\" and Precise. The workout keeps recording with the screen off.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    Text(
+        when (st) {
+            com.laurio.slamlog.gps.OutdoorTracker.State.FIX -> "GPS ready · ±${acc?.roundToInt() ?: 0} m" +
+                (elev?.let { " · elevation about " + com.laurio.slamlog.data.Units.feet(it) } ?: "")
+            com.laurio.slamlog.gps.OutdoorTracker.State.SEARCHING -> "Finding GPS… (outside, with a view of the sky)" +
+                (acc?.let { " · ±${it.roundToInt()} m" } ?: "")
+            com.laurio.slamlog.gps.OutdoorTracker.State.OFF -> "GPS off. Turn on Location in the phone's quick settings."
+        },
+        color = if (st == com.laurio.slamlog.gps.OutdoorTracker.State.FIX) Mint else MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        (if (t.hasBarometer) "Climb and descent from the phone's barometer. " else "No barometer on this phone: climb comes from GPS, which is rougher. ") +
+            "Records distance, speed, pace, moving time and an elevation chart. GPS uses about 5–10% battery an hour.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**

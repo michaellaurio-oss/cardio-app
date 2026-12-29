@@ -71,7 +71,7 @@ fun HistoryScreen(
         if (machineFilter && allSessions.isNotEmpty()) item {
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "All", "none" to "None", "row" to "Rower", "run" to "Treadmill", "bike" to "Bike").forEach { (k, label) ->
+                listOf("all" to "All", "none" to "None", "row" to "Rower", "run" to "Treadmill", "bike" to "Bike", "outdoor" to "Outdoor").forEach { (k, label) ->
                     Choice(label, machine == k) { machine = k }
                 }
             }

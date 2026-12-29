@@ -122,7 +122,21 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             // Zone 2 on a machine: distance and pace from first reaching the zone.
             val on = session.zone2On
             val zm = session.zone2Meters
-            if (on != null && zm != null) {
+            if (on == Activity.OUTDOOR && zm != null) {
+                Row {
+                    Stat("distance", Units.distance(on, zm), Modifier.weight(1f), color = Sky)
+                    Stat("pace /mi", session.zone2Pace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f))
+                    Stat("climb", Units.feet(session.climbM), Modifier.weight(1f), color = Orange)
+                }
+                Row {
+                    Stat("descent", Units.feet(session.descentM), Modifier.weight(1f))
+                    Stat("moving", mmss(session.movingSec), Modifier.weight(1f))
+                    val movingMph = if (session.movingSec > 0) zm / Units.METERS_PER_MILE / (session.movingSec / 3600.0) else null
+                    Stat("moving mph", movingMph?.let { "%.1f".format(it) } ?: "—", Modifier.weight(1f))
+                }
+                if (session.elevSource == "gps") Text("Climb from GPS altitude (this phone has no barometer), so it's approximate.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (on != null && zm != null) {
                 val set = session.sets.firstOrNull()
                 Row {
                     Stat("distance", Units.distance(on, zm), Modifier.weight(1f), color = Sky)
@@ -213,6 +227,14 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                     Stat("avg recovery", if (recs.isEmpty()) "—" else "↓${recs.average().roundToInt()}", Modifier.weight(1f), color = Mint)
                 }
             }
+        }
+
+        if (session.elevSamples.size >= 2) SectionCard {
+            Label("Elevation")
+            ElevationChart(session.elevSamples)
+            Text("Lowest ${Units.feet(session.elevSamples.min())} · highest ${Units.feet(session.elevSamples.max())}, " +
+                "over ${mmss(session.elevSamples.size * 10)}.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         if (hasHr) {
@@ -313,4 +335,23 @@ private fun androidx.compose.foundation.layout.RowScope.Header(text: String, wei
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Cell(text: String, weight: Float) {
     Text(text, Modifier.weight(weight), style = MaterialTheme.typography.bodyMedium)
+}
+
+/** Outdoors: elevation over the session (a point every 10 s), as a filled line. */
+@Composable
+private fun ElevationChart(samples: List<Int>) {
+    val line = Orange
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(120.dp).padding(top = 8.dp)) {
+        val lo = samples.min()
+        val hi = samples.max().coerceAtLeast(lo + 10) // at least 10 m of range, so flat walks look flat
+        val stepX = size.width / (samples.size - 1)
+        fun y(v: Int) = size.height - (v - lo).toFloat() / (hi - lo) * size.height
+        val path = androidx.compose.ui.graphics.Path()
+        samples.forEachIndexed { i, v -> if (i == 0) path.moveTo(0f, y(v)) else path.lineTo(i * stepX, y(v)) }
+        val fill = androidx.compose.ui.graphics.Path().apply {
+            addPath(path); lineTo(size.width, size.height); lineTo(0f, size.height); close()
+        }
+        drawPath(fill, line.copy(alpha = 0.2f))
+        drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+    }
 }

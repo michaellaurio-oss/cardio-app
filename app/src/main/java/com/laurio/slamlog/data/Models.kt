@@ -8,7 +8,9 @@ import kotlin.math.roundToInt
 
 /** Which kind of workout a session is. Stored by [key] in saved workouts. */
 enum class Activity(val key: String) {
-    SLAM("slam"), ROW("row"), RUN("run"), ZONE2("zone2"), BIKE("bike");
+    SLAM("slam"), ROW("row"), RUN("run"), ZONE2("zone2"), BIKE("bike"),
+    /** Outdoors with the phone's GPS: only ever an Endurance "machine", never a workout of its own. */
+    OUTDOOR("outdoor");
 
     /**
      * Rowing, walk/run and bike are interval workouts on a machine (no reps, no mic). ZONE2 is the
@@ -27,7 +29,11 @@ object Units {
 
     /** Meters per pace unit. */
     /** Walk/run and bike count in miles; rowing in meters. */
-    fun miles(a: Activity?) = a == Activity.RUN || a == Activity.BIKE
+    fun miles(a: Activity?) = a == Activity.RUN || a == Activity.BIKE || a == Activity.OUTDOOR
+
+    const val FEET_PER_METER = 3.28084
+
+    fun feet(m: Number): String = "%,d ft".format((m.toDouble() * FEET_PER_METER).roundToInt())
 
     fun paceMeters(a: Activity) = if (miles(a)) METERS_PER_MILE else 500.0
 
@@ -410,6 +416,13 @@ data class Session(
     val zone2Machine: String = "",
     /** Endurance with the Free target (no zone alerts). Old sessions: false. */
     val zone2Free: Boolean = false,
+    /** Outdoors (GPS): meters climbed and descended, seconds moving, elevation every 10 s (m), and its source. */
+    val climbM: Int = 0,
+    val descentM: Int = 0,
+    val movingSec: Int = 0,
+    val elevSamples: List<Int> = emptyList(),
+    /** "baro" (barometer) or "gps"; "" when not outdoors. */
+    val elevSource: String = "",
 ) {
     val totalReps: Int get() = sets.sumOf { it.reps }
 
@@ -420,7 +433,7 @@ data class Session(
 
     /** Zone 2 on a machine: which one (its units for distance and pace); null otherwise. */
     val zone2On: Activity? get() = if (!isZone2) null else when (zone2Machine) {
-        "row" -> Activity.ROW; "run" -> Activity.RUN; "bike" -> Activity.BIKE; else -> null
+        "row" -> Activity.ROW; "run" -> Activity.RUN; "bike" -> Activity.BIKE; "outdoor" -> Activity.OUTDOOR; else -> null
     }
 
     /** Zone 2 on a machine: meters covered from first reaching the zone, and pace per unit; null without them. */
@@ -487,12 +500,12 @@ data class Session(
                 (if (walkSpeedTenthsMph > 0) " / walk %.1f".format(walkSpeedTenthsMph / 10.0) else "") +
                 (if (speedTenthsMph > 0) " mph" else "") +
                 (if (inclineTenths > 0) " · %.1f%% incline".format(inclineTenths / 10.0) else "")
-            Activity.SLAM -> "$n × $targetReps · $ballWeightLbs lb"
+            Activity.SLAM, Activity.OUTDOOR -> "$n × $targetReps · $ballWeightLbs lb"
             Activity.ZONE2 -> (if (intervalSec > 0) "%d:%02d".format(intervalSec / 60, intervalSec % 60)
                 else sets.sumOf { it.durationSec }.let { "%d:%02d open".format(it / 60, it % 60) }) +
                 (if (zone2Free) " · free" else if (zone2LowBpm > 0) " · $zone2LowBpm–$zone2HighBpm bpm" else "") +
                 (if (zone2ElevatedBpm > 0) " · elevated +$zone2ElevatedBpm" else "") +
-                (when (zone2Machine) { "row" -> " · rower"; "run" -> " · treadmill"; "bike" -> " · bike"; else -> "" })
+                (when (zone2Machine) { "row" -> " · rower"; "run" -> " · treadmill"; "bike" -> " · bike"; "outdoor" -> " · outdoors"; else -> "" })
         } + if (warmupSec > 0) " · %d:%02d warm-up".format(warmupSec / 60, warmupSec % 60) else ""
     }
 
@@ -558,6 +571,8 @@ data class Session(
         .put("zone2ElevatedBpm", zone2ElevatedBpm)
         .put("zone2Machine", zone2Machine)
         .put("zone2Free", zone2Free)
+        .put("climbM", climbM).put("descentM", descentM).put("movingSec", movingSec)
+        .put("elevSamples", JSONArray(elevSamples)).put("elevSource", elevSource)
 
     companion object {
         fun fromJson(o: JSONObject): Session {
@@ -599,6 +614,11 @@ data class Session(
                 // Zone 2 workouts from before the machine choice were done on the treadmill (Michael's call).
                 zone2Machine = o.optString("zone2Machine", "").ifEmpty { if (o.optString("activity") == "zone2") "run" else "" },
                 zone2Free = o.optBoolean("zone2Free", false),
+                climbM = o.optInt("climbM", 0),
+                descentM = o.optInt("descentM", 0),
+                movingSec = o.optInt("movingSec", 0),
+                elevSamples = o.optJSONArray("elevSamples")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList(),
+                elevSource = o.optString("elevSource", ""),
             )
         }
     }

@@ -243,7 +243,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                     onTrends = if (act == Activity.ZONE2) null else if (act.isMachine) ({ machineActivity = act; rowTrendsBack = Screen.HISTORY; screen = Screen.ROW_TRENDS })
                     else ({ trendsBack = Screen.HISTORY; screen = Screen.TRENDS }),
                     onExport = { vm.exportCsvFile(list) },
-                    title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY"; Activity.BIKE -> "BIKE HISTORY"; Activity.ZONE2 -> "ENDURANCE HISTORY" },
+                    title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY"; Activity.BIKE -> "BIKE HISTORY"; Activity.ZONE2, Activity.OUTDOOR -> "ENDURANCE HISTORY" },
                     machineFilter = act == Activity.ZONE2,
                     onBack = { screen = historyBack },
                 )
@@ -265,7 +265,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
             Screen.BASELINE -> {
                 val act = baselineActivity
                 // The workout screen the baseline belongs to.
-                val home = when (act) { Activity.SLAM -> Screen.HOME; Activity.ROW -> Screen.ROWING; Activity.RUN -> Screen.RUN; Activity.BIKE -> Screen.BIKE; Activity.ZONE2 -> Screen.ZONE2 }
+                val home = when (act) { Activity.SLAM -> Screen.HOME; Activity.ROW -> Screen.ROWING; Activity.RUN -> Screen.RUN; Activity.BIKE -> Screen.BIKE; Activity.ZONE2, Activity.OUTDOOR -> Screen.ZONE2 }
                 BaselineScreen(
                     vm,
                     onStartBaseline = {
