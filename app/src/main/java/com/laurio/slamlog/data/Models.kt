@@ -284,6 +284,8 @@ data class SetResult(
     val strokes: Int = 0,
     val avgSpm: Double = 0.0,
     val avgWatts: Int = 0,
+    /** Walk/run: average incline during the run, tenths of a percent (logged with Incline − / + mid-workout). */
+    val inclineTenths: Int = 0,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("number", number)
@@ -299,6 +301,7 @@ data class SetResult(
         .put("strokes", strokes)
         .put("avgSpm", avgSpm)
         .put("avgWatts", avgWatts)
+        .put("inclineTenths", inclineTenths)
 
     companion object {
         fun fromJson(o: JSONObject) = SetResult(
@@ -315,6 +318,7 @@ data class SetResult(
             strokes = o.optInt("strokes", 0),
             avgSpm = o.optDouble("avgSpm", 0.0),
             avgWatts = o.optInt("avgWatts", 0),
+                inclineTenths = o.optInt("inclineTenths", 0),
         )
     }
 }

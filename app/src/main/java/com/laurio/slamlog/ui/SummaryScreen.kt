@@ -211,9 +211,11 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
 
         if (!z2) SectionCard {
             Label(if (row) "Intervals" else "Sets")
+            // Walk/run: each run's average incline (logged with Incline − / + during the workout).
+            val showIncline = run && session.sets.any { it.inclineTenths > 0 }
             Row {
                 Header(if (row) "#" else "Set", 0.6f)
-                if (row) { Header("Pace", 1f); if (session.avgSpm != null) Header("spm", 0.7f) } else Header("Reps", 0.8f)
+                if (row) { Header("Pace", 1f); if (session.avgSpm != null) Header("spm", 0.7f); if (showIncline) Header("Incl.", 0.7f) } else Header("Reps", 0.8f)
                 Header("Time", 1f)
                 if (hasHr) { Header("Peak", 0.9f); Header("1-min ↓", 1f); Header(if (target > 0) "To $target" else "To target", 1.1f) }
             }
@@ -224,6 +226,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                     if (row) {
                         Cell(session.pace(s)?.let { mmss(it.roundToInt()) } ?: "—", 1f)
                         if (session.avgSpm != null) Cell(if (s.avgSpm > 0) "${s.avgSpm.roundToInt()}" else "—", 0.7f)
+                        if (showIncline) Cell("%.1f".format(s.inclineTenths / 10.0), 0.7f)
                     } else Cell("${s.reps}", 0.8f)
                     Cell(mmss(s.durationSec), 1f)
                     if (hasHr) {

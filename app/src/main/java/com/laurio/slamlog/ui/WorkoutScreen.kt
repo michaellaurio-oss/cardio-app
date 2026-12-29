@@ -244,6 +244,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         }
 
         // ---- Controls ----
+        if (ui.activity == Activity.RUN && ui.phase in setOf(Phase.WARMUP, Phase.WORK, Phase.REST)) InclineRow(ui, vm)
         when (ui.phase) {
             Phase.WORK -> if (ui.zone2 && ui.zone2Waiting) {
                 Zone2RaiseRow(ui, vm) // nothing to finish yet; End workout below cancels
@@ -621,5 +622,22 @@ private fun RowerLostBanner(ui: WorkoutUi) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
+    }
+}
+
+/** Walk/run: log incline changes made on the treadmill (it doesn't send incline over Bluetooth). */
+@Composable
+private fun InclineRow(ui: WorkoutUi, vm: WorkoutViewModel) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Incline (set it here too)", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("%.1f%%".format(ui.inclineTenths / 10.0), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(onClick = { vm.adjustIncline(-5) }, enabled = ui.inclineTenths > 0,
+            modifier = Modifier.height(48.dp)) { Text("−", fontSize = 22.sp) }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = { vm.adjustIncline(5) }, enabled = ui.inclineTenths < 150,
+            modifier = Modifier.height(48.dp)) { Text("+", fontSize = 22.sp) }
     }
 }

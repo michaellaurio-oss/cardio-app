@@ -138,9 +138,11 @@ heart rate comes back down.
   speed, distance and pace per mile come from the belt, and runs set by distance end when you've covered
   it. Tested with a Sole F63, which sends speed only: distance is worked out from speed over time and
   incline stays what you set. Without it, runs work on the clock and the speeds you set.
+- **Incline − / +** on the workout screen: the treadmill doesn't send incline, so when you change it on
+  the console, tap these too. Each run saves its average incline (summary table and CSV export).
 - **Treadmill test** (bottom of the Walk/Run screen): connects to the treadmill over Bluetooth and shows
-  what it sends, with a Copy report button. Its **Take control** button sends the standard "request control"
-  command, which doesn't start or change the belt.
+  what it sends, with a Copy report button. It only listens (apart from an optional standard "request
+  control" command, which changes nothing on the F63).
 
 ## Warm-up (rowing and walk/run)
 

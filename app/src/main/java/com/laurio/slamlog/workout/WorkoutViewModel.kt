@@ -68,6 +68,8 @@ data class WorkoutUi(
     val activity: Activity = Activity.SLAM,
     /** Walk/run: live treadmill speed in mph. */
     val speedMph: Double? = null,
+    /** Walk/run: the incline now, tenths of a percent (changed with Incline − / +). */
+    val inclineTenths: Int = 0,
     val distanceM: Int = 0,
     val resistance: Int = 0,
     /** Rowing by time: seconds per interval (0 = by distance). */
@@ -172,6 +174,10 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private var lastRowStrokes: Int? = null
     private var intervalMeters = 0
     private var intervalStrokes = 0
+    /** Walk/run: the incline now (tenths of %), and its sum over this run's seconds, for the run's average. */
+    private var inclineNow = 0
+    private var inclineSum = 0L
+    private var inclineSecs = 0
     private val spmSamples = ArrayList<Double>()
     private val wattSamples = ArrayList<Int>()
     // Zone 2
@@ -461,6 +467,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         recovery60 = null
         z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
         z2Alerted = false; z2Reached = false; doneSaid = false
+        inclineNow = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0
         rowerSeen = cfg.activity == Activity.ROW && rowMachine.state.value == RowerManager.State.CONNECTED; rowerLostSec = 0
         startMillis = System.currentTimeMillis()
         lastSession = null
@@ -490,6 +497,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2Low = cfg.zone2Low,
             zone2High = cfg.zone2High,
             zone2Raise = cfg.zone2ElevatedBpm,
+            inclineTenths = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0,
         )
         if (zone2) {
             speaker.say("Get ready for zone 2. ${spokenTime(cfg.intervalSec)} between ${cfg.zone2Low} and ${cfg.zone2High}.", interrupt = true)
@@ -654,6 +662,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
             Phase.WORK -> if (zone2) zone2Tick(base, bpm) else {
                 if (bpm != null) setHr += bpm
+                if (cfg.activity == Activity.RUN) { inclineSum += inclineNow; inclineSecs++ }
                 // Rowing: show rower readings only while the rower is actually connected, so if it drops the
                 // screen goes back to the big INTERVAL DONE button (nothing else would end the interval).
                 val elapsed = u.setElapsedSec + 1
@@ -824,6 +833,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         setHr.clear()
         intervalMeters = 0
         beltMeters = 0.0
+        inclineSum = 0L
+        inclineSecs = 0
         intervalStrokes = 0
         spmSamples.clear()
         wattSamples.clear()
@@ -913,7 +924,19 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         strokes = if (machine) intervalStrokes else 0,
         avgSpm = if (machine && spmSamples.isNotEmpty()) spmSamples.average() else 0.0,
         avgWatts = if (machine && wattSamples.isNotEmpty()) wattSamples.average().roundToInt() else 0,
+        inclineTenths = if (cfg.activity != Activity.RUN) 0
+            else if (inclineSecs > 0) (inclineSum.toDouble() / inclineSecs).roundToInt() else inclineNow,
     )
+
+    /**
+     * Walk/run: log an incline change made on the treadmill (the F63 doesn't send incline), in 0.5% steps,
+     * 0–15%. Each run interval saves its average incline.
+     */
+    fun adjustIncline(deltaTenths: Int) {
+        if (cfg.activity != Activity.RUN) return
+        inclineNow = (inclineNow + deltaTenths).coerceIn(0, 150)
+        _ui.value = _ui.value.copy(inclineTenths = inclineNow)
+    }
 
     /** Finish the current set (target reached or "End set" tapped). */
     fun endSet() {

@@ -73,13 +73,15 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   incline (incline changes never appear), empty features read; Request Control (op 0x00) is accepted but not
   answered and changes nothing. So `parseTreadmill` keeps fields read before a short packet ends, and the VM adds
   up run meters from speed × time between readings (`beltMeters`, gaps > 3 s skipped) when no distance is sent.
-  Incline stays the set value. Sole's private UART service (49535343-fe7d…): Michael wants ALL the data, so the
-  Treadmill test has a read-only experiment based on how QZ's solef80treadmill reads Sole machines: frames
-  "5b len … 5d" written to 49535343-8841, received on 49535343-1e4d; an 18-byte frame = HR byte 9, speed mph×10
-  byte 10, incline byte 11; the app ACKs "5b 04 00 10 4f 4b 5d" and "5b 04 00 06 4f 4b 5d" each second (Step A,
-  `toggleSoleReplies`) and QZ's first frame is "5b 01 f0 5d" (Step B, `soleHello`). Never send QZ's other F63
-  init frames: f1 02/03/04/05 are speed/incline up/down presses, f1 06 unknown, 03/04/07/08/24 set up workouts.
-  Michael tests standing on the side rails with the safety key on. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
+  Incline: logged by hand with Incline − / + on the workout screen (`adjustIncline(±5)`, `WorkoutUi.inclineTenths`,
+  starts at the set incline), averaged per run into `SetResult.inclineTenths` (summary "Incl." column, CSV
+  interval_incline_pct). Sole's private UART service (49535343-fe7d…, as QZ's solef80treadmill uses it: frames
+  "5b len … 5d" to 49535343-8841, replies on -1e4d): tested Dec 2026, "OK" acks alone got nothing; the hello
+  "5b 01 f0 5d" got "5b 08 f0 90 01 01 78 05 0f 12 5d" (min 0.5 / max 12.0 mph, max incline 15), then the F63 went
+  into app mode: FTMS stopped, it repeated "5b 02 03 04 5d" (QZ's "start"), and the console's speed and incline
+  buttons were LOCKED until the phone disconnected. Data there only flows while an app runs the treadmill
+  (QZ's F63 init stops it with f1 06, sets up a workout, restarts it). Decided: never write to it; the probe
+  code that did was removed. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
   (one value written to both `runMinRestSec`/`runRestSec`) + walk speed (`runWalkSpeedTenthsMph`, saved as
   `Session.walkSpeedTenthsMph`), incline. Speech calls the speed to set at each run and walk. `WorkoutConfig.clockEndSec`: run intervals
   end on the clock, by time or distance ÷ set speed; meters/pace come from the set speed. `RowingTrendsScreen(activity=…)` and `RowerTestScreen(treadmill=…)`
