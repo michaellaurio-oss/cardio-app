@@ -120,8 +120,8 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   (title ENDURANCE; `Activity.ZONE2` key stays "zone2"). Step 2, not built yet: Endurance target Zone 2 or Free
   (plain clock, no zone alerts) and open-ended length.
 - Bike (`Activity.BIKE`, `isMachine`): YOSUDA-BK-xxxx, fw 0.1.20, FTMS Indoor Bike Data 0x2AD2 alternating two
-  packets: flags 0x0057 (avg speed, cadence u16/2 rpm, total distance u24 m, power s16 W) and 0x0b00-ish `00 0b`
-  (speed u16/100 km/h, energy, HR 0, elapsed). `RowerManager(kind = BIKE)` (`vm.bike`, `parseBike` merges both
+  packets: flags 0x0057 (avg speed, cadence u16/2 rpm, total distance u24 m, power s16 W) and flags 0x0B00 (bytes `00 0b`:
+  speed u16/100 km/h, energy, HR 0, elapsed). `RowerManager(kind = BIKE)` (`vm.bike`, `parseBike` merges both
   with the last reading); cadence goes in `RowerData.strokeRate` → `SetResult.avgSpm`. No resistance sent: the
   set value is recorded. Settings are a `MachineBaseline` (`UserSettings.bikeSetup`, JSON pref), started by
   `startBike()`; `bikeBaseline` for the test (`startMachineBaseline(BIKE)`). `Units.miles(a)` covers RUN and BIKE;
