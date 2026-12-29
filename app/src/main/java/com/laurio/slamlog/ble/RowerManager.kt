@@ -332,7 +332,10 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
                 // Pace per 500 m isn't how runners think: leave it null; the VM works out per-mile pace.
                 RowerData(dist, null, null, null, watts, at, speedKmh = speed, inclinePct = incline)
             } catch (_: IndexOutOfBoundsException) {
-                null
+                // Sole F63: its packets say a heart rate follows the speed, then stop (00 01 lo hi).
+                // Keep what arrived instead of throwing the speed away.
+                if (speed == null && dist == null) null
+                else RowerData(dist, null, null, null, watts, at, speedKmh = speed, inclinePct = incline)
             }
         }
 

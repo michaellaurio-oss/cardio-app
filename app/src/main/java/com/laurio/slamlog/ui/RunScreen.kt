@@ -20,6 +20,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import com.laurio.slamlog.ble.RowerManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +56,14 @@ fun RunScreen(
     val state by vm.hr.state.collectAsState()
     val bpm by vm.hr.heartRate.collectAsState()
     val runs = sessions.filter { it.isRun }
+    // Treadmill over Bluetooth. Michael's Sole F63 sends belt speed (no distance or incline); the app adds up distance.
+    val tState by vm.treadmill.state.collectAsState()
+    val tName by vm.treadmill.name.collectAsState()
+    val tDevices by vm.treadmill.devices.collectAsState()
+    val tError by vm.treadmill.error.collectAsState()
+    val tData by vm.treadmill.data.collectAsState()
+    val treadOn = tState == RowerManager.State.CONNECTED
+    LaunchedEffect(Unit) { vm.treadmill.reconnect() }
     fun set(change: (com.laurio.slamlog.data.UserSettings) -> com.laurio.slamlog.data.UserSettings) = vm.updateSettings(change(s))
     val distText = "%.2f mi".format(s.runDistanceHundredthsMi / 100.0)
     val each = if (s.runByTime) mmss(s.runIntervalSec) else distText
@@ -76,6 +86,49 @@ fun RunScreen(
             else "Heart rate isn't connected. Go Back to connect your strap.",
             color = if (state == State.CONNECTED) Mint else MaterialTheme.colorScheme.error,
         )
+
+        SectionCard {
+            Label("Treadmill (Bluetooth)")
+            Text(
+                when (tState) {
+                    RowerManager.State.CONNECTED -> "Connected · ${tName ?: "treadmill"}" +
+                        (tData?.speedKmh?.let { " · belt %.1f mph".format(it / 1.609344) } ?: "")
+                    RowerManager.State.CONNECTING -> "Connecting to ${tName ?: "the treadmill"}…"
+                    RowerManager.State.SCANNING -> "Searching… turn the treadmill on and close the Sole app."
+                    RowerManager.State.IDLE -> if (vm.treadmill.hasSavedRower) "Not connected" else "No treadmill paired yet"
+                },
+                color = if (treadOn) Mint else MaterialTheme.colorScheme.onSurface,
+            )
+            tError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (tState) {
+                    RowerManager.State.CONNECTED, RowerManager.State.CONNECTING ->
+                        OutlinedButton(onClick = { vm.treadmill.disconnect() }) { Text("Disconnect") }
+                    RowerManager.State.SCANNING ->
+                        OutlinedButton(onClick = { vm.treadmill.stopScan() }) { Text("Stop searching") }
+                    RowerManager.State.IDLE -> {
+                        Button(onClick = { vm.treadmill.startScan() }) { Text("Find treadmill") }
+                        if (vm.treadmill.hasSavedRower) OutlinedButton(onClick = { vm.treadmill.reconnect() }) { Text("Reconnect") }
+                    }
+                }
+            }
+            if (tState == RowerManager.State.SCANNING || (tState == RowerManager.State.IDLE && tDevices.isNotEmpty())) {
+                tDevices.forEach { d ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(d.name, Modifier.weight(1f))
+                        TextButton(onClick = { vm.treadmill.connect(d) }) { Text("Connect") }
+                    }
+                }
+            }
+            Text(
+                "Optional. Connected, runs use the belt's real speed: distance and pace per mile come from it, and runs " +
+                    "set by distance end when you've covered it. Incline isn't sent, so it stays what you set. The " +
+                    "treadmill takes one connection at a time, so close the Sole app. Without it, runs work on the " +
+                    "clock and the speeds you set.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         SectionCard {
             Label("Run / walk intervals")

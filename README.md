@@ -133,6 +133,11 @@ heart rate comes back down.
   set speed is up (3-2-1 beeps first). Distance and pace come from the speed you set; the treadmill
   doesn't need Bluetooth. Heart rate (and the recovery clock) comes from the chest strap as usual.
 - Its own History and Trends (pace per mile, recovery to target, miles per week, bests).
+- **Treadmill over Bluetooth (optional):** connect the treadmill on the Walk/Run screen (Find treadmill;
+  close the Sole app first, it takes one connection at a time). Connected, the workout shows the real belt
+  speed, distance and pace per mile come from the belt, and runs set by distance end when you've covered
+  it. Tested with a Sole F63, which sends speed only: distance is worked out from speed over time and
+  incline stays what you set. Without it, runs work on the clock and the speeds you set.
 - **Treadmill test** (bottom of the Walk/Run screen): connects to the treadmill over Bluetooth and shows
   what it sends, with a Copy report button. Its **Take control** button sends the standard "request control"
   command, which doesn't start or change the belt.

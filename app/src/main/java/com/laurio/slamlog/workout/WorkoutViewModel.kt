@@ -166,6 +166,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private var noHrSec = 0
     // Rowing, from the rower's monitor
     private var lastRowDist: Int? = null
+    /** Treadmill without a distance counter (Sole F63): when the last speed reading came, to add up meters. */
+    private var lastSpeedAt = 0L
+    private var beltMeters = 0.0
     private var lastRowStrokes: Int? = null
     private var intervalMeters = 0
     private var intervalStrokes = 0
@@ -199,8 +202,17 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         val prevStrokes = lastRowStrokes
         lastRowDist = d.distanceM
         lastRowStrokes = d.strokes
+        val prevSpeedAt = lastSpeedAt
+        lastSpeedAt = d.at
         val u = _ui.value
         if (!machine || u.phase != Phase.WORK) return
+        // A treadmill that sends speed but no distance: meters = speed × time between readings (gaps over
+        // 3 s, e.g. a dropout, aren't filled in).
+        if (cfg.activity == Activity.RUN && d.distanceM == null && d.speedKmh != null && prevSpeedAt > 0) {
+            val dt = (d.at - prevSpeedAt) / 1000.0
+            if (dt in 0.0..3.0) beltMeters += d.speedKmh / 3.6 * dt
+            intervalMeters = beltMeters.toInt()
+        }
         val dist = d.distanceM
         if (dist != null && prevDist != null && dist >= prevDist && dist - prevDist <= 100) intervalMeters += dist - prevDist
         val st = d.strokes
@@ -811,6 +823,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         val number = u.setNumber + 1
         setHr.clear()
         intervalMeters = 0
+        beltMeters = 0.0
         intervalStrokes = 0
         spmSamples.clear()
         wattSamples.clear()

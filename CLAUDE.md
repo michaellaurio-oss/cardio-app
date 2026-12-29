@@ -66,15 +66,14 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   `WorkoutUi.machine` / VM `machine` mean that (renamed from `rowing`). `Units` gives miles and pace per mile for
   RUN, meters and /500 m for ROW; `Session.pace()`/`avgPace`/`paceUnit` (was pace500). `RowerManager(kind =
   TREADMILL)` (`vm.treadmill`) reads FTMS Treadmill Data 0x2ACD (speed, distance, incline, power) with its own
-  saved address; never tested, and the Walk/Run screen hides the treadmill card and test (code kept).
+  saved address. The Walk/Run screen shows the treadmill card and the Treadmill test.
   Michael's treadmill is a Sole F63 (fw 191113V2, "MCHP"). It does have Bluetooth and advertises FTMS 1826 with
-  Treadmill Data 0x2ACD, but tested Dec 2026 with the belt moving it only ever sends `00 01 00 00` (speed 0) and
-  an empty features read: the standard channel is a placeholder. Real data goes over Sole's private Microchip
-  UART services (49535343-…), used by the Sole+ app. Michael chose to keep Walk/Run on the clock and set speeds.
-  Next experiment (step 1 of 2): Walk/Run → Treadmill test has "Take control", which sends only the FTMS
-  Request Control op code (0x00) to 0x2AD9 (`RowerProbe.requestControl`; no start/speed/incline) to see if
-  the F63 then fills in Treadmill Data. Step 2, if not: a read-only reader for Sole's private UART format,
-  written from how the open-source QZ (qdomyos-zwift, GPL) reads Sole treadmills, not copied from it. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
+  Treadmill Data 0x2ACD about 3/s as `00 01 lo hi`: flags 0x0100 (claims HR) + instantaneous speed in 0.01 km/h
+  (40 01 = 3.20 km/h = 2.0 mph, e0 01 = 3.0 mph, confirmed Dec 2026), then stops: no HR byte, no distance, no
+  incline (incline changes never appear), empty features read; Request Control (op 0x00) is accepted but not
+  answered and changes nothing. So `parseTreadmill` keeps fields read before a short packet ends, and the VM adds
+  up run meters from speed × time between readings (`beltMeters`, gaps > 3 s skipped) when no distance is sent.
+  Incline stays the set value. Sole's private UART services (49535343-…) are unused. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
   (one value written to both `runMinRestSec`/`runRestSec`) + walk speed (`runWalkSpeedTenthsMph`, saved as
   `Session.walkSpeedTenthsMph`), incline. Speech calls the speed to set at each run and walk. `WorkoutConfig.clockEndSec`: run intervals
   end on the clock, by time or distance ÷ set speed; meters/pace come from the set speed. `RowingTrendsScreen(activity=…)` and `RowerTestScreen(treadmill=…)`
