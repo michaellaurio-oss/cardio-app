@@ -70,6 +70,8 @@ data class WorkoutUi(
     val speedMph: Double? = null,
     /** Walk/run: the incline now, tenths of a percent (changed with Incline − / +). */
     val inclineTenths: Int = 0,
+    /** The machine whose data is shown: the workout's own (rowing, walk/run) or zone 2's chosen one; null = none. */
+    val feed: Activity? = null,
     val distanceM: Int = 0,
     val resistance: Int = 0,
     /** Rowing by time: seconds per interval (0 = by distance). */
@@ -116,7 +118,14 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     val treadmill = RowerManager(app, settingsStore, RowerManager.Kind.TREADMILL)
 
     /** The machine the current workout uses. */
-    private val activeMachine: RowerManager get() = if (cfg.activity == Activity.RUN) treadmill else rowMachine
+    private val activeMachine: RowerManager get() = if (feed == Activity.RUN) treadmill else rowMachine
+
+    /** Which machine's data this workout records: rowing / walk-run themselves, or zone 2's chosen machine. */
+    private val feed: Activity? get() = when {
+        cfg.activity.isMachine -> cfg.activity
+        cfg.activity == Activity.ZONE2 -> cfg.zone2Machine
+        else -> null
+    }
 
     private fun machineConnected() = activeMachine.state.value == RowerManager.State.CONNECTED
     private val speaker = Speaker(app).also { it.voiceEnabled = _settings.value.voice }
@@ -194,8 +203,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
     private var z2Reached = false
 
     init {
-        viewModelScope.launch { rowMachine.data.collect { d -> if (d != null && cfg.activity == Activity.ROW) onRowerData(d) } }
-        viewModelScope.launch { treadmill.data.collect { d -> if (d != null && cfg.activity == Activity.RUN) onRowerData(d) } }
+        viewModelScope.launch { rowMachine.data.collect { d -> if (d != null && feed == Activity.ROW) onRowerData(d) } }
+        viewModelScope.launch { treadmill.data.collect { d -> if (d != null && feed == Activity.RUN) onRowerData(d) } }
     }
 
     /**
@@ -211,10 +220,12 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         val prevSpeedAt = lastSpeedAt
         lastSpeedAt = d.at
         val u = _ui.value
-        if (!machine || u.phase != Phase.WORK) return
+        if (feed == null || u.phase != Phase.WORK) return
+        // Zone 2 counts distance from first reaching the zone, like its clock and average heart rate.
+        if (zone2 && !z2Reached) return
         // A treadmill that sends speed but no distance: meters = speed × time between readings (gaps over
         // 3 s, e.g. a dropout, aren't filled in).
-        if (cfg.activity == Activity.RUN && d.distanceM == null && d.speedKmh != null && prevSpeedAt > 0) {
+        if (feed == Activity.RUN && d.distanceM == null && d.speedKmh != null && prevSpeedAt > 0) {
             val dt = (d.at - prevSpeedAt) / 1000.0
             if (dt in 0.0..3.0) beltMeters += d.speedKmh / 3.6 * dt
             intervalMeters = beltMeters.toInt()
@@ -227,7 +238,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         d.watts?.takeIf { it > 0 }?.let { wattSamples += it }
         val mph = d.speedKmh?.let { it / 1.609344 }
         // Walk/run pace is per mile, from the belt speed.
-        val pace = if (cfg.activity == Activity.RUN) mph?.takeIf { it > 0.5 }?.let { (3600 / it).roundToInt() } else d.paceSec
+        val pace = if (feed == Activity.RUN) mph?.takeIf { it > 0.5 }?.let { (3600 / it).roundToInt() } else d.paceSec
         _ui.value = u.copy(rowMeters = intervalMeters, rowLive = true, spm = d.strokeRate, paceSec = pace, watts = d.watts, speedMph = mph)
         if (cfg.distanceM > 0 && intervalMeters >= cfg.distanceM) endSet()
     }
@@ -406,6 +417,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
                 intervalSec = s.zone2Sec,
                 zone2Low = s.zone2LowNow,
                 zone2High = s.zone2HighNow,
+                zone2Machine = when (s.zone2Machine) { "row" -> Activity.ROW; "run" -> Activity.RUN; else -> null },
                 zone2ElevatedBpm = s.zone2Raise,
             ),
         )
@@ -468,7 +480,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
         z2Alerted = false; z2Reached = false; doneSaid = false
         inclineNow = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0
-        rowerSeen = cfg.activity == Activity.ROW && rowMachine.state.value == RowerManager.State.CONNECTED; rowerLostSec = 0
+        rowerSeen = feed == Activity.ROW && rowMachine.state.value == RowerManager.State.CONNECTED
+        rowerLostSec = 0
         startMillis = System.currentTimeMillis()
         lastSession = null
 
@@ -498,6 +511,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2High = cfg.zone2High,
             zone2Raise = cfg.zone2ElevatedBpm,
             inclineTenths = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0,
+            feed = feed,
         )
         if (zone2) {
             speaker.say("Get ready for zone 2. ${spokenTime(cfg.intervalSec)} between ${cfg.zone2Low} and ${cfg.zone2High}.", interrupt = true)
@@ -594,7 +608,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
      * RowerManager keeps retrying on its own. Only once the rower has been connected in this workout.
      */
     private fun checkRower() {
-        if (cfg.activity != Activity.ROW) return
+        if (feed != Activity.ROW) return
         val on = rowMachine.state.value == RowerManager.State.CONNECTED
         val lost = _ui.value.rowerLost
         when {
@@ -782,6 +796,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (bpm != null) setHr += bpm
+        if (feed == Activity.RUN) { inclineSum += inclineNow; inclineSecs++ }
         val elapsed = base.setElapsedSec + 1
         when (side) { -1 -> z2Below++; 1 -> z2Above++; 0 -> z2In++ }
         if (side == null || side == 0) {
@@ -841,7 +856,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         _ui.value = u.copy(
             phase = Phase.WORK,
             rowMeters = 0,
-            rowLive = machine && machineConnected(),
+            rowLive = feed != null && machineConnected(),
             spm = null,
             paceSec = null,
             speedMph = null,
@@ -914,17 +929,17 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         peakHr = setHr.maxOrNull() ?: 0,
         // If the rower dropped partway, its count is short: leave meters at 0 so pace uses the planned distance.
         meters = when {
-            !machine -> 0
+            feed == null -> 0
             machineConnected() || (intervalMeters > 0 && intervalMeters >= cfg.distanceM) -> intervalMeters
             // Walk/run by time without the treadmill: distance from the speed you set.
             cfg.activity == Activity.RUN && cfg.intervalSec > 0 && cfg.speedTenthsMph > 0 ->
                 (cfg.speedTenthsMph / 10.0 * Units.METERS_PER_MILE / 3600 * u.setElapsedSec).roundToInt()
             else -> 0
         },
-        strokes = if (machine) intervalStrokes else 0,
-        avgSpm = if (machine && spmSamples.isNotEmpty()) spmSamples.average() else 0.0,
-        avgWatts = if (machine && wattSamples.isNotEmpty()) wattSamples.average().roundToInt() else 0,
-        inclineTenths = if (cfg.activity != Activity.RUN) 0
+        strokes = if (feed != null) intervalStrokes else 0,
+        avgSpm = if (feed != null && spmSamples.isNotEmpty()) spmSamples.average() else 0.0,
+        avgWatts = if (feed != null && wattSamples.isNotEmpty()) wattSamples.average().roundToInt() else 0,
+        inclineTenths = if (feed != Activity.RUN) 0
             else if (inclineSecs > 0) (inclineSum.toDouble() / inclineSecs).roundToInt() else inclineNow,
     )
 
@@ -933,7 +948,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
      * 0–15%. Each run interval saves its average incline.
      */
     fun adjustIncline(deltaTenths: Int) {
-        if (cfg.activity != Activity.RUN) return
+        if (feed != Activity.RUN) return
         inclineNow = (inclineNow + deltaTenths).coerceIn(0, 150)
         _ui.value = _ui.value.copy(inclineTenths = inclineNow)
     }
@@ -1143,6 +1158,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2BelowSec = z2Below,
             zone2AboveSec = z2Above,
             zone2ElevatedBpm = if (zone2) cfg.zone2ElevatedBpm else 0,
+            zone2Machine = if (zone2) cfg.zone2Machine?.key ?: "none" else "",
         )
         sessionStore.save(session)
         _sessions.value = sessionStore.load()
@@ -1156,10 +1172,11 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         waitingForTarget = false
         if (zone2) {
             val pct = session.zone2Pct?.let { " $it percent in zone 2." } ?: ""
+            val dist = session.zone2Meters?.let { " " + Units.spokenDistance(session.zone2On!!, it) + "." } ?: ""
             // Delayed so it doesn't talk over the bell.
             viewModelScope.launch {
                 delay(Speaker.BELL_MS + 150L)
-                speaker.say("Done. ${spokenTime(session.sets.sumOf { it.durationSec })} of zone 2.$pct$cal How hard was it? Rate it on screen.", interrupt = true)
+                speaker.say("Done. ${spokenTime(session.sets.sumOf { it.durationSec })} of zone 2.$pct$dist$cal How hard was it? Rate it on screen.", interrupt = true)
             }
             return
         }

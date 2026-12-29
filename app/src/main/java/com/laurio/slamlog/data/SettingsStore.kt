@@ -54,6 +54,7 @@ class SettingsStore(context: Context) {
         zone2WarmupSec = p.getInt("zone2WarmupSec", 5 * 60),
         zone2ElevatedBpm = p.getInt("zone2ElevatedBpm", 10),
         zone2ElevatedDay = p.getLong("zone2ElevatedDay", 0L),
+        zone2Machine = p.getString("zone2Machine", "none") ?: "none",
     )
 
     fun saveSettings(s: UserSettings) {
@@ -106,6 +107,7 @@ class SettingsStore(context: Context) {
             .putInt("zone2WarmupSec", s.zone2WarmupSec)
             .putInt("zone2ElevatedBpm", s.zone2ElevatedBpm)
             .putLong("zone2ElevatedDay", s.zone2ElevatedDay)
+            .putString("zone2Machine", s.zone2Machine)
             .apply()
     }
 

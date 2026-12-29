@@ -107,6 +107,12 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   `Session.zone2ElevatedBpm` (shown in `shape`, summary, CSV). Michael asked for it for stress / poor sleep days.
   Mid-workout: `adjustZone2Raise(±1)` (0–25; from 0 the first + jumps to the saved `zone2ElevatedBpm`) shifts `cfg.zone2Low/High`, updates `WorkoutUi.zone2Raise` and today's
   setting, and speaks the new zone after 1.5 s without taps; `Zone2RaiseRow` on the workout screen (both orientations).
+  Machine: `UserSettings.zone2Machine` ("none"/"row"/"run") → `WorkoutConfig.zone2Machine` (Activity?) →
+  `Session.zone2Machine` (old zone 2 sessions read as "run", Michael's call); `Session.zone2On/zone2Meters/zone2Pace`.
+  The VM's `feed` (the workout's own machine, or zone 2's) decides which machine's data is collected, the units,
+  `activeMachine`, the rower drop warning and the incline row; zone 2 counts meters only after `z2Reached`.
+  `Zone2Screen` has the Machine choice and `MachineLink` (connect/find/reconnect). Michael chose this over putting
+  zone 2 under Rowing and Walk/Run (one home, shared settings, "None" for other exercise); Walk/Run keeps its name.
   No baselines or trends for zone 2.
 - Rowing analytics: `RowingTrendsScreen` (Screen.ROW_TRENDS), grouped by interval kind (same distance or same time). Verdict = latest vs
   average of the previous 3, under 2% = "about the same". Power per heartbeat = `avgWatts / avgHr`.

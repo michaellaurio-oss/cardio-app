@@ -127,6 +127,8 @@ data class WorkoutConfig(
     val zone2High: Int = 0,
     /** Zone 2: how much the limits were raised for an elevated heart rate day (0 = normal). */
     val zone2ElevatedBpm: Int = 0,
+    /** Zone 2: the machine it's done on (ROW or RUN), whose data is recorded too; null = none. */
+    val zone2Machine: Activity? = null,
 ) {
     /**
      * Seconds after which an interval ends on the clock: the set time, or for walk/run by distance the time
@@ -218,6 +220,8 @@ data class UserSettings(
     val zone2ElevatedBpm: Int = 10,
     /** The day (epoch day) it was switched on; it only applies on that day. 0 = off. */
     val zone2ElevatedDay: Long = 0,
+    /** Zone 2 machine: "none", "row" (rowing machine) or "run" (treadmill). */
+    val zone2Machine: String = "none",
 ) {
     val birthday: LocalDate?
         get() = birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -370,12 +374,25 @@ data class Session(
     val zone2AboveSec: Int = 0,
     /** Zone 2: bpm the zone was raised for an elevated heart rate day (0 = normal). */
     val zone2ElevatedBpm: Int = 0,
+    /** Zone 2: machine used, "row", "run" (treadmill) or "none"; "" for other workouts. */
+    val zone2Machine: String = "",
 ) {
     val totalReps: Int get() = sets.sumOf { it.reps }
 
     val isRow: Boolean get() = activity == Activity.ROW
     val isRun: Boolean get() = activity == Activity.RUN
     val isZone2: Boolean get() = activity == Activity.ZONE2
+
+    /** Zone 2 on a machine: which one (its units for distance and pace); null otherwise. */
+    val zone2On: Activity? get() = if (!isZone2) null else when (zone2Machine) { "row" -> Activity.ROW; "run" -> Activity.RUN; else -> null }
+
+    /** Zone 2 on a machine: meters covered from first reaching the zone, and pace per unit; null without them. */
+    val zone2Meters: Int? get() = sets.sumOf { it.meters }.takeIf { zone2On != null && it > 0 }
+    val zone2Pace: Double? get() {
+        val m = zone2Meters ?: return null
+        val t = sets.sumOf { it.durationSec }
+        return if (t > 0) t * Units.paceMeters(zone2On!!) / m else null
+    }
 
     /** Zone 2: share of the timed part (with a heart rate reading) spent inside the zone, 0–100; null without readings. */
     val zone2Pct: Int? get() {
@@ -436,7 +453,8 @@ data class Session(
             Activity.SLAM -> "$n × $targetReps · $ballWeightLbs lb"
             Activity.ZONE2 -> "%d:%02d".format(intervalSec / 60, intervalSec % 60) +
                 (if (zone2LowBpm > 0) " · $zone2LowBpm–$zone2HighBpm bpm" else "") +
-                (if (zone2ElevatedBpm > 0) " · elevated +$zone2ElevatedBpm" else "")
+                (if (zone2ElevatedBpm > 0) " · elevated +$zone2ElevatedBpm" else "") +
+                (when (zone2Machine) { "row" -> " · rower"; "run" -> " · treadmill"; else -> "" })
         } + if (warmupSec > 0) " · %d:%02d warm-up".format(warmupSec / 60, warmupSec % 60) else ""
     }
 
@@ -500,6 +518,7 @@ data class Session(
         .put("zone2BelowSec", zone2BelowSec)
         .put("zone2AboveSec", zone2AboveSec)
         .put("zone2ElevatedBpm", zone2ElevatedBpm)
+        .put("zone2Machine", zone2Machine)
 
     companion object {
         fun fromJson(o: JSONObject): Session {
@@ -538,6 +557,8 @@ data class Session(
                 zone2BelowSec = o.optInt("zone2BelowSec", 0),
                 zone2AboveSec = o.optInt("zone2AboveSec", 0),
                 zone2ElevatedBpm = o.optInt("zone2ElevatedBpm", 0),
+                // Zone 2 workouts from before the machine choice were done on the treadmill (Michael's call).
+                zone2Machine = o.optString("zone2Machine", "").ifEmpty { if (o.optString("activity") == "zone2") "run" else "" },
             )
         }
     }

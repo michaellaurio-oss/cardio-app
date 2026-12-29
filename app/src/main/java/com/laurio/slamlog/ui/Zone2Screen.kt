@@ -26,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.laurio.slamlog.ble.HeartRateManager.State
+import com.laurio.slamlog.ble.RowerManager
+import androidx.compose.runtime.LaunchedEffect
+import kotlin.math.roundToInt
 import com.laurio.slamlog.data.Session
 import com.laurio.slamlog.data.UserSettings
 import com.laurio.slamlog.workout.WorkoutViewModel
@@ -72,6 +75,21 @@ fun Zone2Screen(
             else "Heart rate isn't connected. Go Back to connect your strap.",
             color = if (state == State.CONNECTED) Mint else MaterialTheme.colorScheme.error,
         )
+
+        SectionCard {
+            Label("Machine")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Choice("None", s.zone2Machine == "none") { set { it.copy(zone2Machine = "none") } }
+                Choice("Rower", s.zone2Machine == "row") { set { it.copy(zone2Machine = "row") } }
+                Choice("Treadmill", s.zone2Machine == "run") { set { it.copy(zone2Machine = "run") } }
+            }
+            when (s.zone2Machine) {
+                "row" -> MachineLink(vm.rowMachine, "rower", "On the monitor choose Connect App first.")
+                "run" -> MachineLink(vm.treadmill, "treadmill", "Close the Sole app first. Log incline changes with Incline − / + during the workout.")
+                else -> Text("Heart rate only: bike, shiko, a walk outside, anything steady.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
 
         SectionCard {
             Label("Your zone 2")
@@ -122,8 +140,8 @@ fun Zone2Screen(
                 "The clock counts up only while your heart rate is in the zone, and the session ends when it reaches " +
                     "the zone 2 time. Time below or above the zone doesn't count. Once you've reached the zone, if your heart rate stays below ${s.zone2LowNow} or above ${s.zone2HighNow} for " +
                     "10 seconds, you hear two rising notes and \"Too low, speed up\", or two falling notes and \"Too high, " +
-                    "slow down\", repeated every 30 seconds until you're back in the zone. Rowing, treadmill, bike: any " +
-                    "steady exercise works.",
+                    "slow down\", repeated every 30 seconds until you're back in the zone. With a machine connected, " +
+                    "distance and pace are recorded too, from when you first reach the zone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -139,7 +157,9 @@ fun Zone2Screen(
                 list.take(6).forEach { z ->
                     Column(Modifier.fillMaxWidth().clickable { onOpen(z) }.padding(vertical = 4.dp)) {
                         Text("${z2Day.format(Date(z.startMillis))} · ${z.shape}", fontWeight = FontWeight.SemiBold)
-                        val pct = z.zone2Pct?.let { "$it% in zone" } ?: "no heart rate"
+                        val pct = (z.zone2Pct?.let { "$it% in zone" } ?: "no heart rate") +
+                            (z.zone2Meters?.let { " · " + com.laurio.slamlog.data.Units.distance(z.zone2On!!, it) } ?: "") +
+                            (z.zone2Pace?.let { " · " + mmss(it.roundToInt()) + com.laurio.slamlog.data.Units.paceLabel(z.zone2On!!) } ?: "")
                         val hr = if (z.avgHr > 0) " · avg ${z.avgHr} bpm" else ""
                         Text("$pct$hr", style = MaterialTheme.typography.bodySmall, color = Mint)
                     }
@@ -151,4 +171,47 @@ fun Zone2Screen(
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/** Zone 2: connect the chosen machine (rower or treadmill) right here. */
+@Composable
+private fun MachineLink(m: RowerManager, what: String, hint: String) {
+    val st by m.state.collectAsState()
+    val name by m.name.collectAsState()
+    val data by m.data.collectAsState()
+    val devices by m.devices.collectAsState()
+    val err by m.error.collectAsState()
+    LaunchedEffect(Unit) { m.reconnect() }
+    Text(
+        when (st) {
+            RowerManager.State.CONNECTED -> "Connected · ${name ?: what}" +
+                (data?.speedKmh?.let { " · %.1f mph".format(it / 1.609344) } ?: "")
+            RowerManager.State.CONNECTING -> "Connecting to ${name ?: "the $what"}…"
+            RowerManager.State.SCANNING -> "Searching for the $what…"
+            RowerManager.State.IDLE -> if (m.hasSavedRower) "Not connected" else "No $what paired yet"
+        },
+        color = if (st == RowerManager.State.CONNECTED) Mint else MaterialTheme.colorScheme.onSurface,
+    )
+    err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (st) {
+            RowerManager.State.CONNECTED, RowerManager.State.CONNECTING ->
+                OutlinedButton(onClick = { m.disconnect() }) { Text("Disconnect") }
+            RowerManager.State.SCANNING -> OutlinedButton(onClick = { m.stopScan() }) { Text("Stop searching") }
+            RowerManager.State.IDLE -> {
+                Button(onClick = { m.startScan() }) { Text("Find $what") }
+                if (m.hasSavedRower) OutlinedButton(onClick = { m.reconnect() }) { Text("Reconnect") }
+            }
+        }
+    }
+    if (st == RowerManager.State.SCANNING || (st == RowerManager.State.IDLE && devices.isNotEmpty())) {
+        devices.forEach { d ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(d.name, Modifier.weight(1f))
+                TextButton(onClick = { m.connect(d) }) { Text("Connect") }
+            }
+        }
+    }
+    Text(hint + " Without it connected, zone 2 still runs on heart rate.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

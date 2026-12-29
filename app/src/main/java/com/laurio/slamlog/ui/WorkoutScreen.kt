@@ -244,7 +244,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
         }
 
         // ---- Controls ----
-        if (ui.activity == Activity.RUN && ui.phase in setOf(Phase.WARMUP, Phase.WORK, Phase.REST)) InclineRow(ui, vm)
+        if (ui.feed == Activity.RUN && ui.phase in setOf(Phase.WARMUP, Phase.WORK, Phase.REST)) InclineRow(ui, vm)
         when (ui.phase) {
             Phase.WORK -> if (ui.zone2 && ui.zone2Waiting) {
                 Zone2RaiseRow(ui, vm) // nothing to finish yet; End workout below cancels
@@ -371,6 +371,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 ShrinkToFit(Modifier.weight(1f).fillMaxHeight()) {
                   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Zone2Status(ui, bpm)
+                    if (ui.feed == Activity.RUN) InclineRow(ui, vm)
                     Zone2RaiseRow(ui, vm)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!ui.zone2Waiting) {
@@ -423,7 +424,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 @Composable
 private fun MachineStats(ui: WorkoutUi) {
     Row {
-        if (ui.activity == Activity.RUN) {
+        if ((ui.feed ?: ui.activity) == Activity.RUN) {
             Stat("mph", ui.speedMph?.let { "%.1f".format(it) } ?: "—", Modifier.weight(1f), color = Sky)
             Stat("pace /mi", ui.paceSec?.let { mmss(it) } ?: "—", Modifier.weight(1f))
         } else {
@@ -553,6 +554,12 @@ private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
         Stat("in zone %", if (total > 0) "${(100.0 * ui.zone2InSec / total).roundToInt()}%" else "—", Modifier.weight(1f))
         Stat("elapsed", mmss(ui.setElapsedSec), Modifier.weight(1f))
     }
+    // Zone 2 on a machine: distance since first reaching the zone, and the machine's live readings.
+    val on = ui.feed
+    if (on != null && ui.rowLive) {
+        Text(Units.distance(on, ui.rowMeters) + " since reaching the zone", color = Sky, fontWeight = FontWeight.SemiBold)
+        MachineStats(ui)
+    }
 }
 
 @Composable
@@ -615,7 +622,8 @@ private fun RowerLostBanner(ui: WorkoutUi) {
             Text("ROWER CONNECTION LOST · reconnecting…", fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.error)
             Text(
-                (if (ui.intervalSec > 0) "Keep rowing: intervals still end on the clock. "
+                (if (ui.zone2) "Keep rowing: the zone 2 clock runs on heart rate; meters wait until it's back. "
+                else if (ui.intervalSec > 0) "Keep rowing: intervals still end on the clock. "
                 else "Keep rowing. If it isn't back by the end of the interval, tap INTERVAL DONE. ") +
                     "If it stays lost, check the monitor is still on Connect App.",
                 style = MaterialTheme.typography.bodySmall,

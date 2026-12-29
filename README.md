@@ -167,6 +167,12 @@ baseline settings are compared; finished baseline tests are locked by default.
 your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
 limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours).
 
+- **Machine: None · Rower · Treadmill.** Pick the rower or treadmill and connect it right on the Zone 2
+  screen: from when you first reach the zone it records distance and pace (rower: meters, pace /500 m,
+  stroke rate, watts; treadmill: belt speed, miles, pace /mi, and the incline you log with − / +). The
+  summary and history show them, so you can see whether the same heart rate carries you farther over the
+  weeks. "None" is heart rate only, for a bike, shiko or a walk outside. Zone 2 workouts from before the
+  machine choice are counted as treadmill.
 - **Elevated heart rate today?** When stress or poor sleep push your heart rate up, switch on "Raise my
   zone today" and both limits go up by 10 bpm (adjustable, 3–25). It applies today only and switches itself
   off tomorrow; workouts done with it are marked "elevated +10" in the summary, history and CSV export.

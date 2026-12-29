@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.laurio.slamlog.data.Session
+import com.laurio.slamlog.data.Activity
 import com.laurio.slamlog.data.Units
 import com.laurio.slamlog.workout.mmss
 import java.text.SimpleDateFormat
@@ -111,6 +112,21 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 Text(pct?.let { "$it%" } ?: "—", fontSize = 56.sp, fontWeight = FontWeight.Black, color = Mint)
                 Text("  in zone 2 (${session.zone2LowBpm}–${session.zone2HighBpm} bpm)", Modifier.padding(bottom = 10.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Zone 2 on a machine: distance and pace from first reaching the zone.
+            val on = session.zone2On
+            val zm = session.zone2Meters
+            if (on != null && zm != null) {
+                val set = session.sets.firstOrNull()
+                Row {
+                    Stat("distance", Units.distance(on, zm), Modifier.weight(1f), color = Sky)
+                    Stat("pace " + Units.paceLabel(on), session.zone2Pace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f))
+                    if (on == Activity.ROW) Stat("watts", set?.avgWatts?.takeIf { it > 0 }?.let { "$it" } ?: "—", Modifier.weight(1f))
+                    else Stat("incline", set?.let { "%.1f%%".format(it.inclineTenths / 10.0) } ?: "—", Modifier.weight(1f))
+                }
+            } else if (on != null) {
+                Text("${if (on == Activity.ROW) "Rower" else "Treadmill"} chosen, but no machine data was recorded.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (session.zone2ElevatedBpm > 0) {
                 Text("Elevated heart rate day: zone raised by ${session.zone2ElevatedBpm} bpm", color = Amber,

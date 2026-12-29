@@ -168,7 +168,7 @@ fun buildCsv(sessions: List<Session>): String {
     sb.append("set,reps,set_seconds,avg_hr,peak_hr,hr_drop_1min,target_hr,seconds_last_slam_to_target,")
     sb.append("activity,meters,row_resistance,pace_sec_per_500m_row_or_mile_run,row_strokes,row_avg_spm,avg_watts,interval_sec,")
     sb.append("run_speed_mph,run_incline_pct,walk_speed_mph,warmup_sec,")
-    sb.append("zone2_low_bpm,zone2_high_bpm,zone2_in_sec,zone2_below_sec,zone2_above_sec,zone2_elevated_bpm,interval_incline_pct\n")
+    sb.append("zone2_low_bpm,zone2_high_bpm,zone2_in_sec,zone2_below_sec,zone2_above_sec,zone2_elevated_bpm,interval_incline_pct,zone2_machine\n")
     sessions.sortedBy { it.startMillis }.forEach { s ->
         s.sets.forEach { set ->
             sb.append(stamp.format(Date(s.startMillis))).append(',')
@@ -187,9 +187,10 @@ fun buildCsv(sessions: List<Session>): String {
             sb.append(if (set.targetHr > 0) set.targetHr else "").append(',')
             sb.append(set.timeToTargetSec ?: "").append(',')
             sb.append(s.activity.key).append(',')
-            sb.append(if (s.isMachine) (if (set.meters > 0) set.meters else s.distanceM).takeIf { it > 0 } ?: "" else "").append(',')
+            sb.append(if (s.isMachine) (if (set.meters > 0) set.meters else s.distanceM).takeIf { it > 0 } ?: ""
+                else if (s.isZone2 && set.meters > 0) set.meters else "").append(',')
             sb.append(if (s.isRow && s.resistance > 0) s.resistance else "").append(',')
-            sb.append(s.pace(set)?.let { "%.1f".format(Locale.US, it) } ?: "").append(',')
+            sb.append((s.pace(set) ?: s.zone2Pace)?.let { "%.1f".format(Locale.US, it) } ?: "").append(',')
             sb.append(if (set.strokes > 0) set.strokes else "").append(',')
             sb.append(if (set.avgSpm > 0) "%.1f".format(Locale.US, set.avgSpm) else "").append(',')
             sb.append(if (set.avgWatts > 0) set.avgWatts else "").append(',')
@@ -203,7 +204,8 @@ fun buildCsv(sessions: List<Session>): String {
                 sb.append(s.zone2BelowSec).append(',').append(s.zone2AboveSec).append(',')
                 sb.append(if (s.zone2ElevatedBpm > 0) s.zone2ElevatedBpm else "").append(',')
             } else sb.append(",,,,,")
-            sb.append(if (s.isRun) "%.1f".format(Locale.US, set.inclineTenths / 10.0) else "").append('\n')
+            sb.append(if (s.isRun || s.zone2On == Activity.RUN) "%.1f".format(Locale.US, set.inclineTenths / 10.0) else "").append(',')
+            sb.append(if (s.isZone2) s.zone2Machine else "").append('\n')
         }
     }
     return sb.toString()
