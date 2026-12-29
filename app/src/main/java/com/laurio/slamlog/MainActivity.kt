@@ -30,6 +30,7 @@ import com.laurio.slamlog.ui.AboutYouScreen
 import com.laurio.slamlog.ui.BaselineScreen
 import com.laurio.slamlog.ui.BaselineSettingsScreen
 import com.laurio.slamlog.ui.BaselineTrendsScreen
+import com.laurio.slamlog.ui.BikeScreen
 import com.laurio.slamlog.ui.HistoryScreen
 import com.laurio.slamlog.ui.HomeScreen
 import com.laurio.slamlog.ui.RowerTestScreen
