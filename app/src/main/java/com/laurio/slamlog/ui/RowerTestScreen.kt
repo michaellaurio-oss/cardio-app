@@ -70,10 +70,10 @@ fun RowerTestScreen(vm: WorkoutViewModel, onBack: () -> Unit, treadmill: Boolean
                 if (treadmill) "1. Turn the treadmill on (some need a workout started before they connect).\n" +
                     "2. Close the treadmill's own app if it's open.\n" +
                     "3. Tap Find machine, then Connect next to the treadmill.\n" +
-                    "4. Walk for a minute and watch Updates received.\n" +
-                    "5. Tap Take control (it doesn't start or change the belt), walk another minute and change " +
-                    "the speed and incline once each.\n" +
-                    "6. Tap Copy report and paste it to Claude."
+                    "4. Walk and note what you do and when (the report shows seconds since connecting): " +
+                    "e.g. 30 s at 2.0 mph, then 3.0 mph, then incline 2.\n" +
+                    "5. Optional: Take control (it doesn't start or change the belt).\n" +
+                    "6. Tap Copy report and paste it to Claude with your notes."
                 else "1. On the rower's monitor choose Connect App (it shows \"Ready for App Connection\" and an ID).\n" +
                     "2. Close the Rogue app if it's open.\n" +
                     "3. Tap Find rower, then Connect next to your rower.\n" +

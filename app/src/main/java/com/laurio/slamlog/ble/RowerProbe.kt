@@ -64,6 +64,10 @@ class RowerProbe(context: Context) {
     private val _actions = MutableStateFlow<List<String>>(emptyList())
     val actions: StateFlow<List<String>> = _actions
 
+    /** Every change of value per characteristic ("12 s: 00 01 00 01"), so a report shows how it moved. */
+    private val history = linkedMapOf<String, MutableList<String>>()
+    private var connectedAt = 0L
+
     /** A treadmill is being tested: wording says walk, not row. */
     var treadmillMode = false
 
@@ -134,6 +138,8 @@ class RowerProbe(context: Context) {
         _streams.value = emptyMap()
         _rower.value = emptyMap()
         _actions.value = emptyList()
+        history.clear()
+        connectedAt = System.currentTimeMillis()
         reads.clear()
         _status.value = "Connecting to ${f.name}…"
         try {
@@ -252,7 +258,7 @@ class RowerProbe(context: Context) {
     }
 
     private fun log(line: String) {
-        _actions.value = _actions.value + line
+        _actions.value = _actions.value + "${(System.currentTimeMillis() - connectedAt) / 1000} s: $line"
     }
 
     /**
@@ -287,7 +293,12 @@ class RowerProbe(context: Context) {
     private fun gotUpdate(c: BluetoothGattCharacteristic, value: ByteArray) {
         val id = short(c.uuid)
         val old = _streams.value[id]
-        _streams.value = _streams.value + (id to Stream(id, (old?.count ?: 0) + 1, hex(value)))
+        val h = hex(value)
+        if (old?.hex != h) {
+            val list = history.getOrPut(id) { mutableListOf() }
+            if (list.size < 80) list += "${(System.currentTimeMillis() - connectedAt) / 1000} s: $h"
+        }
+        _streams.value = _streams.value + (id to Stream(id, (old?.count ?: 0) + 1, h))
         if (id == "2ad1") _rower.value = parseRowerData(value)
         if (id == "2acd") _rower.value = RowerManager.parseTreadmill(value, 0)?.let { t ->
             listOfNotNull(
@@ -306,6 +317,13 @@ class RowerProbe(context: Context) {
         _layout.value.forEach { appendLine(it) }
         appendLine("Updates received:")
         _streams.value.values.forEach { appendLine("  ${it.uuid}${CHAR_NAMES[it.uuid]?.let { n -> " ($n)" } ?: ""} ×${it.count}: ${it.hex}") }
+        if (history.isNotEmpty()) {
+            appendLine("Value changes (seconds after connecting):")
+            history.forEach { (id, list) ->
+                appendLine("  $id:")
+                list.forEach { appendLine("    $it") }
+            }
+        }
         if (_actions.value.isNotEmpty()) {
             appendLine("Actions:")
             _actions.value.forEach { appendLine("  $it") }
