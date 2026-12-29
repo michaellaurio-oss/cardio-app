@@ -37,20 +37,25 @@ import com.laurio.slamlog.workout.Progress
 import com.laurio.slamlog.workout.WorkoutViewModel
 import com.laurio.slamlog.workout.mmss
 
-/** Definition of the rowing or walk/run baseline test. Opened from that workout's Baseline screen. */
+/** Definition of the rowing, walk/run or bike baseline test. Opened from that workout's Baseline screen. */
 @Composable
 fun MachineBaselineSettingsScreen(vm: WorkoutViewModel, activity: Activity, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
     val sessions by vm.sessions.collectAsState()
     val b = s.machineBaseline(activity)
     val run = activity == Activity.RUN
+    val bike = activity == Activity.BIKE
     // Baseline tests that match the current definition: the ones a change would stop comparing.
     val matching = Progress.baselines(sessions, s, activity).size
     var confirmed by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<UserSettings?>(null) }
     fun change(f: (MachineBaseline) -> MachineBaseline) {
         val nb = f(b)
-        val next = if (run) s.copy(runBaseline = nb) else s.copy(rowBaseline = nb)
+        val next = when (activity) {
+            Activity.RUN -> s.copy(runBaseline = nb)
+            Activity.BIKE -> s.copy(bikeBaseline = nb)
+            else -> s.copy(rowBaseline = nb)
+        }
         if (matching > 0 && !confirmed) pending = next else vm.updateSettings(next)
     }
 
@@ -95,7 +100,7 @@ fun MachineBaselineSettingsScreen(vm: WorkoutViewModel, activity: Activity, onBa
         }
 
         SectionCard {
-            Label(if (run) "The walk/run baseline test" else "The rowing baseline test")
+            Label(if (run) "The walk/run baseline test" else if (bike) "The bike baseline test" else "The rowing baseline test")
             Stepper("Intervals", "${b.intervals}",
                 onMinus = { change { it.copy(intervals = (it.intervals - 1).coerceAtLeast(1)) } },
                 onPlus = { change { it.copy(intervals = (it.intervals + 1).coerceAtMost(30)) } })
@@ -108,10 +113,10 @@ fun MachineBaselineSettingsScreen(vm: WorkoutViewModel, activity: Activity, onBa
                 Stepper(if (run) "Run time" else "Time each", mmss(b.intervalSec),
                     onMinus = { change { it.copy(intervalSec = (it.intervalSec - 30).coerceAtLeast(30)) } },
                     onPlus = { change { it.copy(intervalSec = (it.intervalSec + 30).coerceAtMost(60 * 60)) } })
-            } else if (run) {
-                // 0.05 mi steps.
-                val step = Units.METERS_PER_MILE * 0.05
-                Stepper("Run distance", Units.distance(activity, b.distanceM),
+            } else if (run || bike) {
+                // 0.05 mi steps for walk/run, 0.25 mi for the bike.
+                val step = Units.METERS_PER_MILE * (if (bike) 0.25 else 0.05)
+                Stepper(if (bike) "Distance each" else "Run distance", Units.distance(activity, b.distanceM),
                     onMinus = { change { it.copy(distanceM = (it.distanceM - step).toInt().coerceAtLeast(step.toInt())) } },
                     onPlus = { change { it.copy(distanceM = Math.round(it.distanceM + step).toInt().coerceAtMost((Units.METERS_PER_MILE * 10).toInt())) } })
             } else {
@@ -132,7 +137,7 @@ fun MachineBaselineSettingsScreen(vm: WorkoutViewModel, activity: Activity, onBa
             } else {
                 Stepper("Resistance", "${b.resistance}",
                     onMinus = { change { it.copy(resistance = (it.resistance - 1).coerceAtLeast(1)) } },
-                    onPlus = { change { it.copy(resistance = (it.resistance + 1).coerceAtMost(20)) } })
+                    onPlus = { change { it.copy(resistance = (it.resistance + 1).coerceAtMost(if (bike) 100 else 20)) } })
             }
             Stepper("Warm-up", if (b.warmupSec == 0) "Off" else mmss(b.warmupSec),
                 onMinus = { change { it.copy(warmupSec = (it.warmupSec - 30).coerceAtLeast(0)) } },

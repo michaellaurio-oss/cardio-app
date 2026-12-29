@@ -48,18 +48,18 @@ data class RowerData(
 class RowerManager(context: Context, private val store: SettingsStore, val kind: Kind = Kind.ROWER) {
 
     /** Which fitness machine: same Bluetooth service (FTMS), different data characteristic. */
-    enum class Kind { ROWER, TREADMILL }
+    enum class Kind { ROWER, TREADMILL, BIKE }
 
     private var savedAddress: String?
-        get() = if (kind == Kind.ROWER) store.rowerAddress else store.treadmillAddress
-        set(v) { if (kind == Kind.ROWER) store.rowerAddress = v else store.treadmillAddress = v }
+        get() = when (kind) { Kind.ROWER -> store.rowerAddress; Kind.TREADMILL -> store.treadmillAddress; Kind.BIKE -> store.bikeAddress }
+        set(v) { when (kind) { Kind.ROWER -> store.rowerAddress = v; Kind.TREADMILL -> store.treadmillAddress = v; Kind.BIKE -> store.bikeAddress = v } }
 
     private var savedName: String?
-        get() = if (kind == Kind.ROWER) store.rowerName else store.treadmillName
-        set(v) { if (kind == Kind.ROWER) store.rowerName = v else store.treadmillName = v }
+        get() = when (kind) { Kind.ROWER -> store.rowerName; Kind.TREADMILL -> store.treadmillName; Kind.BIKE -> store.bikeName }
+        set(v) { when (kind) { Kind.ROWER -> store.rowerName = v; Kind.TREADMILL -> store.treadmillName = v; Kind.BIKE -> store.bikeName = v } }
 
-    private val dataUuid: UUID get() = if (kind == Kind.ROWER) ROWER_DATA else TREADMILL_DATA
-    private val nameHint: Regex get() = if (kind == Kind.ROWER) NAME_HINT else TREADMILL_HINT
+    private val dataUuid: UUID get() = when (kind) { Kind.ROWER -> ROWER_DATA; Kind.TREADMILL -> TREADMILL_DATA; Kind.BIKE -> BIKE_DATA }
+    private val nameHint: Regex get() = when (kind) { Kind.ROWER -> NAME_HINT; Kind.TREADMILL -> TREADMILL_HINT; Kind.BIKE -> BIKE_HINT }
 
     enum class State { IDLE, SCANNING, CONNECTING, CONNECTED }
 
@@ -76,7 +76,7 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     val devices: StateFlow<List<Device>> = _devices
 
-    private val _name = MutableStateFlow(if (kind == Kind.ROWER) store.rowerName else store.treadmillName)
+    private val _name = MutableStateFlow(savedName)
     val name: StateFlow<String?> = _name
 
     private val _error = MutableStateFlow<String?>(null)
@@ -135,7 +135,7 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
             if (!ftms && !looksLikeRower) return
             val address = result.device.address
             if (_devices.value.none { it.address == address }) {
-                _devices.value = _devices.value + Device(name ?: if (kind == Kind.ROWER) "Rowing machine" else "Treadmill", address)
+                _devices.value = _devices.value + Device(name ?: when (kind) { Kind.ROWER -> "Rowing machine"; Kind.TREADMILL -> "Treadmill"; Kind.BIKE -> "Exercise bike" }, address)
             }
         }
 
@@ -242,7 +242,7 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
             val ch = g.getService(FTMS_SERVICE)?.getCharacteristic(dataUuid)
             if (ch == null) {
                 handler.post {
-                    _error.value = if (kind == Kind.ROWER) "That device doesn't send rowing data." else "That device doesn't send treadmill data."
+                    _error.value = "That device doesn't send " + when (kind) { Kind.ROWER -> "rowing"; Kind.TREADMILL -> "treadmill"; Kind.BIKE -> "bike" } + " data."
                     disconnect()
                 }
                 return
@@ -285,7 +285,11 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
 
     private fun got(value: ByteArray) {
         val now = SystemClock.elapsedRealtime()
-        val d = (if (kind == Kind.ROWER) parse(value, now) else parseTreadmill(value, now)) ?: return
+        val d = when (kind) {
+            Kind.ROWER -> parse(value, now)
+            Kind.TREADMILL -> parseTreadmill(value, now)
+            Kind.BIKE -> parseBike(value, now, _data.value)
+        } ?: return
         handler.post {
             _data.value = d
             if (_state.value != State.CONNECTED) _state.value = State.CONNECTED
@@ -294,13 +298,48 @@ class RowerManager(context: Context, private val store: SettingsStore, val kind:
 
     companion object {
         private val FTMS_SERVICE: UUID = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb")
+        private val BIKE_DATA: UUID = UUID.fromString("00002ad2-0000-1000-8000-00805f9b34fb")
         private val ROWER_DATA: UUID = UUID.fromString("00002ad1-0000-1000-8000-00805f9b34fb")
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private val TREADMILL_DATA: UUID = UUID.fromString("00002acd-0000-1000-8000-00805f9b34fb")
+        private val BIKE_HINT = Regex("bike|bk|cycl|spin|yosuda|ftms|ic\\d", RegexOption.IGNORE_CASE)
         private val NAME_HINT = Regex("rogue|console|row|erg|pm5", RegexOption.IGNORE_CASE)
         private val TREADMILL_HINT = Regex("tread|run|walk|belt|ftms|horizon|sole|nordic|ifit|proform|bowflex|assault|woodway|life|matrix", RegexOption.IGNORE_CASE)
 
         /** Decode an FTMS Treadmill Data packet (Bluetooth SIG 0x2ACD); null if it's malformed. */
+        /**
+         * Decode an FTMS Indoor Bike Data packet (0x2AD2). The YOSUDA bike splits each reading over two packets
+         * ("More Data"): one with average speed, cadence, distance and power, the next with speed, energy and
+         * its timer. Fields a packet doesn't carry are taken from [last], so each reading is complete.
+         * Cadence goes in strokeRate (rpm), as it's the bike's equivalent.
+         */
+        fun parseBike(d: ByteArray, at: Long, last: RowerData?): RowerData? {
+            if (d.size < 2) return null
+            var i = 2
+            val flags = (d[0].toInt() and 0xff) or ((d[1].toInt() and 0xff) shl 8)
+            fun u8() = (d[i].toInt() and 0xff).also { i += 1 }
+            fun u16() = ((d[i].toInt() and 0xff) or ((d[i + 1].toInt() and 0xff) shl 8)).also { i += 2 }
+            fun s16() = u16().let { if (it >= 0x8000) it - 0x10000 else it }
+            fun u24() = ((d[i].toInt() and 0xff) or ((d[i + 1].toInt() and 0xff) shl 8) or
+                ((d[i + 2].toInt() and 0xff) shl 16)).also { i += 3 }
+            var speed = last?.speedKmh
+            var cadence = last?.strokeRate
+            var dist = last?.distanceM
+            var watts = last?.watts
+            try {
+                if ((flags and 0x0001) == 0) speed = u16() / 100.0 // bit 0 inverted: 0 = speed present
+                if ((flags and 0x0002) != 0) u16() // average speed
+                if ((flags and 0x0004) != 0) cadence = u16() / 2.0
+                if ((flags and 0x0008) != 0) u16() // average cadence
+                if ((flags and 0x0010) != 0) dist = u24()
+                if ((flags and 0x0020) != 0) s16() // resistance level (the YOSUDA doesn't send it)
+                if ((flags and 0x0040) != 0) watts = s16()
+            } catch (_: IndexOutOfBoundsException) {
+                // keep what arrived
+            }
+            return RowerData(dist, cadence, null, null, watts, at, speedKmh = speed)
+        }
+
         fun parseTreadmill(d: ByteArray, at: Long): RowerData? {
             if (d.size < 2) return null
             var i = 2

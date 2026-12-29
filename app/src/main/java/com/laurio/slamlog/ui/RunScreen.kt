@@ -48,6 +48,7 @@ fun RunScreen(
     onTrends: () -> Unit,
     onBaseline: () -> Unit,
     onTreadmillTest: () -> Unit,
+    onPick: (com.laurio.slamlog.data.Activity) -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -75,11 +76,7 @@ fun RunScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("WALK / RUN", fontSize = 28.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text("Back") }
-        }
+        IntervalsHeader(com.laurio.slamlog.data.Activity.RUN, onPick, onBack)
         val current = bpm
         Text(
             if (state == State.CONNECTED && current != null) "Heart rate $current bpm"

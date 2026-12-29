@@ -73,10 +73,15 @@ fun RowingTrendsScreen(
     sessions: List<Session>,
     onOpen: (Session) -> Unit,
     onBack: () -> Unit,
-    /** Rowing, or walk/run (same screen, miles and pace per mile). */
+    /** Rowing, walk/run (miles and pace per mile) or bike (miles, speed in mph, cadence). */
     activity: Activity = Activity.ROW,
 ) {
     val run = activity == Activity.RUN
+    val bike = activity == Activity.BIKE
+    val name = when (activity) { Activity.RUN -> "walk/run"; Activity.BIKE -> "bike"; else -> "rowing" }
+    // The bike shows speed (higher is better) where the others show pace (lower is better).
+    fun shown(pace: Double) = if (bike) 3600 / pace else pace
+    fun paceFmt(v: Double) = if (bike) "%.1f mph".format(v) else mmss(v.roundToInt())
     val unitPace = Units.paceLabel(activity)
     fun dist(m: Int) = Units.distance(activity, m)
     BackHandler(onBack = onBack)
@@ -92,13 +97,13 @@ fun RowingTrendsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (run) "WALK/RUN TRENDS" else "ROWING TRENDS", fontSize = 28.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary,
+            Text("${name.uppercase()} TRENDS", fontSize = 28.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("Back") }
         }
 
         if (rows.isEmpty()) {
-            Text("No ${if (run) "walk/run" else "rowing"} workouts yet. Trends show up after your first one.")
+            Text("No $name workouts yet. Trends show up after your first one.")
             return@Column
         }
 
@@ -129,12 +134,12 @@ fun RowingTrendsScreen(
         }
 
         // ---- Pace ----
-        val pace = group.mapNotNull { s -> s.avgPace?.let { s.startMillis to it.toFloat() } }
-        val best = group.mapNotNull { s -> s.bestPace()?.let { s.startMillis to it.toFloat() } }
+        val pace = group.mapNotNull { s -> s.avgPace?.let { s.startMillis to shown(it).toFloat() } }
+        val best = group.mapNotNull { s -> s.bestPace()?.let { s.startMillis to shown(it).toFloat() } }
         if (pace.isNotEmpty()) SectionCard {
-            Label(if (run) "Pace per mile" else "Pace per 500 m")
-            Verdict(pace.map { it.second.toDouble() }, lowerIsBetter = true) { mmss(it.roundToInt()) }
-            TrendChart(pace, Orange, { mmss(it.roundToInt()) }, secondary = best, secondaryColor = Sky)
+            Label(if (bike) "Average speed" else if (run) "Pace per mile" else "Pace per 500 m")
+            Verdict(pace.map { it.second.toDouble() }, lowerIsBetter = !bike) { paceFmt(it) }
+            TrendChart(pace, Orange, { paceFmt(it.toDouble()) }, secondary = best, secondaryColor = Sky)
             Legend(listOf(Orange to "average", Sky to "best interval"))
         }
 
@@ -152,10 +157,13 @@ fun RowingTrendsScreen(
         // ---- Stroke rate ----
         val spm = group.mapNotNull { s -> s.avgSpm?.let { s.startMillis to it.toFloat() } }
         if (spm.isNotEmpty()) SectionCard {
-            Label("Stroke rate")
-            TrendChart(spm, MaterialTheme.colorScheme.onSurface, { "${it.roundToInt()} spm" })
+            Label(if (bike) "Cadence" else "Stroke rate")
+            TrendChart(spm, MaterialTheme.colorScheme.onSurface, { "${it.roundToInt()} ${if (bike) "rpm" else "spm"}" })
             val p = group.lastOrNull { it.avgSpm != null && it.avgPace != null }
-            if (p != null) {
+            if (p != null && bike) {
+                Text("Latest: ${p.avgSpm!!.roundToInt()} rpm at ${paceFmt(shown(p.avgPace!!))}.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (p != null) {
                 Text("Latest: ${p.avgSpm!!.roundToInt()} strokes/min at ${mmss(p.avgPace!!.roundToInt())} $unitPace. " +
                     "The same pace at a lower stroke rate means more power per stroke.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -177,7 +185,7 @@ fun RowingTrendsScreen(
 
         // ---- Weekly meters (all distances) ----
         SectionCard {
-            Label(if (run) "Miles per week" else "Meters per week")
+            Label(if (run || bike) "Miles per week" else "Meters per week")
             val weeks = weeklyMeters(rows, 8)
             val top = (weeks.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
             weeks.forEach { (start, m) ->
@@ -200,7 +208,7 @@ fun RowingTrendsScreen(
             Label("Bests")
             val bestPace = rows.flatMap { s -> s.sets.mapNotNull { set -> s.pace(set)?.let { Triple(it, s, set) } } }
                 .filter { it.second.intervalKind() == kind }.minByOrNull { it.first }
-            bestPace?.let { (p, s, _) -> BestLine("Fastest $kindLabel interval", "${mmss(p.roundToInt())} $unitPace", s, onOpen) }
+            bestPace?.let { (p, s, _) -> BestLine("Fastest $kindLabel interval", if (bike) paceFmt(shown(p)) else "${mmss(p.roundToInt())} $unitPace", s, onOpen) }
             val fastestRec = group.mapNotNull { s -> s.rowToTarget()?.let { it to s } }.minByOrNull { it.first }
             fastestRec?.let { (v, s) -> BestLine("Quickest average recovery", secs(v), s, onOpen) }
             val bestWpb = group.mapNotNull { s -> s.wattsPerBeat()?.let { it to s } }.maxByOrNull { it.first }

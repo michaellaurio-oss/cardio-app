@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** START is the first screen (strap + workout choice); HOME is the Slam Ball screen. */
-private enum class Screen { START, HOME, ROWING, RUN, ZONE2, ROWER_TEST, ROW_TRENDS, WORKOUT, SUMMARY, HISTORY, TRENDS, SETTINGS, ABOUT_YOU, BASELINE, BASELINE_SETTINGS, BASELINE_TRENDS }
+private enum class Screen { START, HOME, ROWING, RUN, BIKE, ZONE2, ROWER_TEST, ROW_TRENDS, WORKOUT, SUMMARY, HISTORY, TRENDS, SETTINGS, ABOUT_YOU, BASELINE, BASELINE_SETTINGS, BASELINE_TRENDS }
 
 private fun neededPermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= 31) {
@@ -99,6 +99,12 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
     val ui by vm.ui.collectAsState()
     val settings by vm.settings.collectAsState()
     val sessions by vm.sessions.collectAsState()
+
+    // Intervals: switch machine (Rower · Walk/Run · Bike) and remember it for next time.
+    val pickMachine: (Activity) -> Unit = { a ->
+        vm.updateSettings(vm.settings.value.copy(intervalMachine = a.key))
+        screen = when (a) { Activity.RUN -> Screen.RUN; Activity.BIKE -> Screen.BIKE; else -> Screen.ROWING }
+    }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.onPermissionsResult()
@@ -146,9 +152,8 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 vm = vm,
                 onRequestPermissions = requestPermissions,
                 onSlamBall = { screen = Screen.HOME },
-                onRowing = { screen = Screen.ROWING },
-                onRun = { screen = Screen.RUN },
-                onZone2 = { screen = Screen.ZONE2 },
+                onIntervals = { screen = when (settings.intervalMachine) { "run" -> Screen.RUN; "bike" -> Screen.BIKE; else -> Screen.ROWING } },
+                onEndurance = { screen = Screen.ZONE2 },
                 onAboutYou = { aboutBack = Screen.START; screen = Screen.ABOUT_YOU },
             )
             Screen.HOME -> HomeScreen(
@@ -169,6 +174,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 onRowerTest = { machineActivity = Activity.ROW; screen = Screen.ROWER_TEST },
                 onTrends = { machineActivity = Activity.ROW; rowTrendsBack = Screen.ROWING; screen = Screen.ROW_TRENDS },
                 onBaseline = { baselineActivity = Activity.ROW; screen = Screen.BASELINE },
+                onPick = pickMachine,
                 onBack = { screen = Screen.START },
             )
             Screen.RUN -> RunScreen(
@@ -179,6 +185,17 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                 onTrends = { machineActivity = Activity.RUN; rowTrendsBack = Screen.RUN; screen = Screen.ROW_TRENDS },
                 onBaseline = { baselineActivity = Activity.RUN; screen = Screen.BASELINE },
                 onTreadmillTest = { machineActivity = Activity.RUN; screen = Screen.ROWER_TEST },
+                onPick = pickMachine,
+                onBack = { screen = Screen.START },
+            )
+            Screen.BIKE -> BikeScreen(
+                vm = vm,
+                onStart = { workoutFrom = Screen.BIKE; vm.startBike(); screen = Screen.WORKOUT },
+                onOpen = { shown = it; summaryBack = Screen.BIKE; screen = Screen.SUMMARY },
+                onHistory = { historyBack = Screen.BIKE; screen = Screen.HISTORY },
+                onTrends = { machineActivity = Activity.BIKE; rowTrendsBack = Screen.BIKE; screen = Screen.ROW_TRENDS },
+                onBaseline = { baselineActivity = Activity.BIKE; screen = Screen.BASELINE },
+                onPick = pickMachine,
                 onBack = { screen = Screen.START },
             )
             Screen.ZONE2 -> Zone2Screen(
@@ -217,7 +234,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
             }
             Screen.HISTORY -> {
                 // Each workout has its own history, picked by the screen History was opened from.
-                val act = when (historyBack) { Screen.ROWING -> Activity.ROW; Screen.RUN -> Activity.RUN; Screen.ZONE2 -> Activity.ZONE2; else -> Activity.SLAM }
+                val act = when (historyBack) { Screen.ROWING -> Activity.ROW; Screen.RUN -> Activity.RUN; Screen.BIKE -> Activity.BIKE; Screen.ZONE2 -> Activity.ZONE2; else -> Activity.SLAM }
                 val list = sessions.filter { it.activity == act }
                 HistoryScreen(
                     sessions = list,
@@ -225,7 +242,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
                     onTrends = if (act == Activity.ZONE2) null else if (act.isMachine) ({ machineActivity = act; rowTrendsBack = Screen.HISTORY; screen = Screen.ROW_TRENDS })
                     else ({ trendsBack = Screen.HISTORY; screen = Screen.TRENDS }),
                     onExport = { vm.exportCsvFile(list) },
-                    title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY"; Activity.ZONE2 -> "ZONE 2 HISTORY" },
+                    title = when (act) { Activity.ROW -> "ROWING HISTORY"; Activity.RUN -> "WALK/RUN HISTORY"; Activity.SLAM -> "SLAM BALL HISTORY"; Activity.BIKE -> "BIKE HISTORY"; Activity.ZONE2 -> "ENDURANCE HISTORY" },
                     onBack = { screen = historyBack },
                 )
             }
@@ -246,7 +263,7 @@ private fun AppRoot(vm: WorkoutViewModel, modifier: Modifier) {
             Screen.BASELINE -> {
                 val act = baselineActivity
                 // The workout screen the baseline belongs to.
-                val home = when (act) { Activity.SLAM -> Screen.HOME; Activity.ROW -> Screen.ROWING; Activity.RUN -> Screen.RUN; Activity.ZONE2 -> Screen.ZONE2 }
+                val home = when (act) { Activity.SLAM -> Screen.HOME; Activity.ROW -> Screen.ROWING; Activity.RUN -> Screen.RUN; Activity.BIKE -> Screen.BIKE; Activity.ZONE2 -> Screen.ZONE2 }
                 BaselineScreen(
                     vm,
                     onStartBaseline = {

@@ -48,6 +48,7 @@ fun RowingScreen(
     onRowerTest: () -> Unit,
     onTrends: () -> Unit,
     onBaseline: () -> Unit,
+    onPick: (com.laurio.slamlog.data.Activity) -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -73,11 +74,7 @@ fun RowingScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ROWING", fontSize = 28.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text("Back") }
-        }
+        IntervalsHeader(com.laurio.slamlog.data.Activity.ROW, onPick, onBack)
         val current = bpm
         Text(
             if (state == State.CONNECTED && current != null) "Heart rate $current bpm"

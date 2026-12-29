@@ -50,6 +50,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
     // "row" here means any machine workout (rowing or walk/run): intervals instead of slam sets.
     val row = session.isMachine
     val run = session.isRun
+    val bike = session.isBike
     val z2 = session.isZone2
     val unit = if (row) "interval" else "set"
 
@@ -61,10 +62,11 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column {
-            Text(if (z2) "ZONE 2" else if (run) "WALK / RUN" else if (row) "ROWING" else "WORKOUT", fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            Text(if (z2) "ENDURANCE" else if (run) "WALK / RUN" else if (bike) "BIKE" else if (row) "ROWING" else "WORKOUT", fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
             Text(dateFmt.format(Date(session.startMillis)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 (if (z2) "Zone 2 · " else if (run) "Walk/run${if (session.baseline) " baseline test" else ""} · "
+                else if (bike) "Bike${if (session.baseline) " baseline test" else ""} · "
                 else if (row) "Rowing${if (session.baseline) " baseline test" else ""} · " else if (session.baseline) "Baseline test · " else "Training · ") + session.shape +
                     if (!session.completed) " · ended early" else "",
                 color = if (session.baseline) Sky else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,12 +122,13 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 val set = session.sets.firstOrNull()
                 Row {
                     Stat("distance", Units.distance(on, zm), Modifier.weight(1f), color = Sky)
-                    Stat("pace " + Units.paceLabel(on), session.zone2Pace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f))
-                    if (on == Activity.ROW) Stat("watts", set?.avgWatts?.takeIf { it > 0 }?.let { "$it" } ?: "—", Modifier.weight(1f))
+                    if (on == Activity.BIKE) Stat("avg speed", session.zone2Pace?.let { Units.paceText(on, it) } ?: "—", Modifier.weight(1f))
+                    else Stat("pace " + Units.paceLabel(on), session.zone2Pace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f))
+                    if (on == Activity.ROW || on == Activity.BIKE) Stat("watts", set?.avgWatts?.takeIf { it > 0 }?.let { "$it" } ?: "—", Modifier.weight(1f))
                     else Stat("incline", set?.let { "%.1f%%".format(it.inclineTenths / 10.0) } ?: "—", Modifier.weight(1f))
                 }
             } else if (on != null) {
-                Text("${if (on == Activity.ROW) "Rower" else "Treadmill"} chosen, but no machine data was recorded.",
+                Text("${machineName(on)} chosen, but no machine data was recorded.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (session.zone2ElevatedBpm > 0) {
@@ -157,14 +160,15 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             )
         } else if (row) SectionCard {
             Row {
-                if (run) Stat("miles", "%.2f".format(session.totalMeters / Units.METERS_PER_MILE), Modifier.weight(1f), color = Orange)
+                if (run || bike) Stat("miles", "%.2f".format(session.totalMeters / Units.METERS_PER_MILE), Modifier.weight(1f), color = Orange)
                 else Stat("meters", "%,d".format(session.totalMeters), Modifier.weight(1f), color = Orange)
                 Stat("intervals", "${session.sets.size}", Modifier.weight(1f))
                 Stat("time", mmss(session.durationSec), Modifier.weight(1f))
             }
             Row {
                 // The unit goes in the label: "2:28/500" is too wide for a third of the screen and wrapped.
-                Stat(if (run) "avg pace /mi" else "avg pace /500 m", session.avgPace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f), color = Sky)
+                if (bike) Stat("avg mph", session.avgPace?.let { "%.1f".format(3600 / it) } ?: "—", Modifier.weight(1f), color = Sky)
+                else Stat(if (run) "avg pace /mi" else "avg pace /500 m", session.avgPace?.let { mmss(it.roundToInt()) } ?: "—", Modifier.weight(1f), color = Sky)
                 if (run) Stat("run / walk mph", if (session.speedTenthsMph > 0) "%.1f / %s".format(session.speedTenthsMph / 10.0,
                     if (session.walkSpeedTenthsMph > 0) "%.1f".format(session.walkSpeedTenthsMph / 10.0) else "—") else "—", Modifier.weight(1f))
                 else Stat("resistance", if (session.resistance > 0) "${session.resistance}" else "—", Modifier.weight(1f))
@@ -172,9 +176,10 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             }
             if (session.avgSpm != null || session.avgWatts != null) {
                 Row {
-                    Stat("strokes/min", session.avgSpm?.let { "${it.roundToInt()}" } ?: "—", Modifier.weight(1f))
+                    Stat(if (bike) "avg rpm" else "strokes/min", session.avgSpm?.let { "${it.roundToInt()}" } ?: "—", Modifier.weight(1f))
                     Stat("avg watts", session.avgWatts?.let { "${it.roundToInt()}" } ?: "—", Modifier.weight(1f))
-                    Stat("strokes", "%,d".format(session.sets.sumOf { it.strokes }), Modifier.weight(1f))
+                    if (bike) Stat("best watts", session.sets.maxOfOrNull { it.avgWatts }?.takeIf { it > 0 }?.let { "$it" } ?: "—", Modifier.weight(1f))
+                    else Stat("strokes", "%,d".format(session.sets.sumOf { it.strokes }), Modifier.weight(1f))
                 }
             }
             if (hasHr) {
@@ -231,7 +236,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             val showIncline = run && session.sets.any { it.inclineTenths > 0 }
             Row {
                 Header(if (row) "#" else "Set", 0.6f)
-                if (row) { Header("Pace", 1f); if (session.avgSpm != null) Header("spm", 0.7f); if (showIncline) Header("Incl.", 0.7f) } else Header("Reps", 0.8f)
+                if (row) { Header(if (bike) "mph" else "Pace", 1f); if (session.avgSpm != null) Header(if (bike) "rpm" else "spm", 0.7f); if (showIncline) Header("Incl.", 0.7f) } else Header("Reps", 0.8f)
                 Header("Time", 1f)
                 if (hasHr) { Header("Peak", 0.9f); Header("1-min ↓", 1f); Header(if (target > 0) "To $target" else "To target", 1.1f) }
             }
@@ -240,7 +245,7 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
                 Row {
                     Cell("${s.number}", 0.6f)
                     if (row) {
-                        Cell(session.pace(s)?.let { mmss(it.roundToInt()) } ?: "—", 1f)
+                        Cell(session.pace(s)?.let { if (bike) "%.1f".format(3600 / it) else mmss(it.roundToInt()) } ?: "—", 1f)
                         if (session.avgSpm != null) Cell(if (s.avgSpm > 0) "${s.avgSpm.roundToInt()}" else "—", 0.7f)
                         if (showIncline) Cell("%.1f".format(s.inclineTenths / 10.0), 0.7f)
                     } else Cell("${s.reps}", 0.8f)
@@ -254,7 +259,8 @@ fun SummaryScreen(session: Session, maxHr: Int, onRate: (Int) -> Unit, onToggleB
             }
             if (hasHr) {
                 Text(
-                    (if (row) "Pace: time per ${if (run) "mile" else "500 m"}. To $target: time from the end of the interval until heart rate fell to $target. "
+                    (if (bike) "mph: average speed in the interval. To $target: time from the end of the interval until heart rate fell to $target. "
+                    else if (row) "Pace: time per ${if (run) "mile" else "500 m"}. To $target: time from the end of the interval until heart rate fell to $target. "
                     else "To $target: time from the last slam of the set until heart rate fell to $target. ") +
                         "1-min ↓: how far heart rate dropped in the first minute (or over a shorter rest). " +
                         "Faster times and bigger drops mean better conditioning.",

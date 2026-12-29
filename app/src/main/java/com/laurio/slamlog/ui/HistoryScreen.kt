@@ -73,7 +73,7 @@ fun HistoryScreen(
                             val inZ = sessions.sumOf { it.zone2InSec }
                             val all = sessions.sumOf { it.zone2InSec + it.zone2BelowSec + it.zone2AboveSec }
                             Stat("in zone", if (all > 0) "${(100.0 * inZ / all).roundToInt()}%" else "—", Modifier.weight(1f))
-                        } else if (sessions.all { it.isRun }) {
+                        } else if (sessions.all { it.isRun || it.isBike }) {
                             Stat("miles", "%.1f".format(sessions.sumOf { it.totalMeters } / Units.METERS_PER_MILE), Modifier.weight(1f), color = Orange)
                             Stat("intervals", "%,d".format(sessions.sumOf { it.sets.size }), Modifier.weight(1f))
                         } else if (sessions.all { it.isRow }) {
@@ -114,7 +114,7 @@ fun HistoryScreen(
                 Row {
                     Column(Modifier.weight(1f)) {
                         val tags = listOfNotNull(
-                            if (s.isZone2) "ZONE 2" else if (s.isRun) "WALK/RUN" else if (s.isRow) "ROWING" else if (s.baseline) "BASELINE TEST" else "SLAM BALL",
+                            if (s.isZone2) "ENDURANCE" else if (s.isRun) "WALK/RUN" else if (s.isBike) "BIKE" else if (s.isRow) "ROWING" else if (s.baseline) "BASELINE TEST" else "SLAM BALL",
                             if (s.isMachine && s.baseline) "BASELINE TEST" else null,
                             if (s.isLocked) "LOCKED" else null,
                         )
@@ -125,7 +125,7 @@ fun HistoryScreen(
                         if (s.isZone2) {
                             Text(s.shape + (s.zone2Pct?.let { " · $it% in zone" } ?: ""))
                         } else if (s.isMachine) {
-                            val pace = s.avgPace?.let { " · ${mmss(it.roundToInt())}${s.paceUnit}" } ?: ""
+                            val pace = s.avgPace?.let { " · " + Units.paceText(s.activity, it) } ?: ""
                             Text("${Units.distance(s.activity, s.totalMeters)} · ${s.shape}$pace")
                         } else {
                             Text("${s.totalReps} slams · ${s.sets.size} × ${s.targetReps} · ${s.ballWeightLbs} lb")

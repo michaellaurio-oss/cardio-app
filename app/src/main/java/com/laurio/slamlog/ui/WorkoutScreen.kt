@@ -94,7 +94,7 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
     val (phaseText, phaseColor) = when (ui.phase) {
         Phase.GET_READY -> "GET READY" to Amber
         Phase.WARMUP -> "WARM-UP" to Amber
-        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.ZONE2 -> "ZONE 2" }) to (if (ui.zone2) zone2Color(ui.zone2Side) else Orange)
+        Phase.WORK -> (when (ui.activity) { Activity.ROW -> "ROW"; Activity.RUN -> "RUN"; Activity.SLAM -> "SLAM"; Activity.BIKE -> "RIDE"; Activity.ZONE2 -> if (ui.zone2) "ZONE 2" else "ENDURANCE" }) to (if (ui.zone2) zone2Color(ui.zone2Side) else Orange)
         Phase.REST -> "REST" to Mint
         Phase.RECOVERY -> "RECOVERY CHECK" to Sky
         else -> "" to MaterialTheme.colorScheme.onSurface
@@ -121,10 +121,10 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                 ui.phase == Phase.WORK && ui.machine && ui.rowLive -> {
                     // Read from the rower: meters left is the big number.
                     val left = (ui.distanceM - ui.rowMeters).coerceAtLeast(0)
-                    Text(if (ui.activity == Activity.RUN) "%.2f".format(left / Units.METERS_PER_MILE) else "$left",
+                    Text(if (Units.miles(ui.activity)) "%.2f".format(left / Units.METERS_PER_MILE) else "$left",
                         Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         fontSize = big, fontWeight = FontWeight.Black, color = Orange)
-                    Text("${if (ui.activity == Activity.RUN) "miles" else "meters"} to go · ${mmss(ui.setElapsedSec)}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    Text("${if (Units.miles(ui.activity)) "miles" else "meters"} to go · ${mmss(ui.setElapsedSec)}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     MachineStats(ui)
                 }
@@ -133,9 +133,9 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
                         fontSize = big, fontWeight = FontWeight.Black, color = Orange)
                     Text("interval time · ${Units.distance(ui.activity, ui.distanceM)}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${if (ui.activity == Activity.RUN) "Treadmill" else "Rower"} not connected, so tap INTERVAL DONE at " +
+                    Text("${machineName(ui.activity)} not connected, so tap INTERVAL DONE at " +
                         "${Units.distance(ui.activity, ui.distanceM)}. To have it end by itself, " +
-                        "connect it on the ${if (ui.activity == Activity.RUN) "Walk/Run" else "Rowing"} screen first.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        "connect it on the ${screenName(ui.activity)} screen first.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall, color = Amber)
                 }
                 ui.phase == Phase.WORK -> {
@@ -424,7 +424,12 @@ fun WorkoutScreen(vm: WorkoutViewModel) {
 @Composable
 private fun MachineStats(ui: WorkoutUi) {
     Row {
-        if ((ui.feed ?: ui.activity) == Activity.RUN) {
+        val on = ui.feed ?: ui.activity
+        if (on == Activity.BIKE) {
+            Stat("mph", ui.speedMph?.let { "%.1f".format(it) } ?: "—", Modifier.weight(1f), color = Sky)
+            Stat("rpm", ui.spm?.let { "${it.roundToInt()}" } ?: "—", Modifier.weight(1f))
+            Stat("watts", ui.watts?.let { "$it" } ?: "—", Modifier.weight(1f))
+        } else if (on == Activity.RUN) {
             Stat("mph", ui.speedMph?.let { "%.1f".format(it) } ?: "—", Modifier.weight(1f), color = Sky)
             Stat("pace /mi", ui.paceSec?.let { mmss(it) } ?: "—", Modifier.weight(1f))
         } else {
@@ -434,6 +439,10 @@ private fun MachineStats(ui: WorkoutUi) {
         }
     }
 }
+
+/** What the machine is called, and the screen it's connected on. */
+internal fun machineName(a: Activity?): String = when (a) { Activity.RUN -> "Treadmill"; Activity.BIKE -> "Bike"; else -> "Rower" }
+internal fun screenName(a: Activity?): String = when (a) { Activity.RUN -> "Walk/Run"; Activity.BIKE -> "Bike"; else -> "Rowing" }
 
 /** Zone 2 colors: blue when heart rate is too low, green in the zone, orange too high, grey without a reading. */
 internal fun zone2Color(side: Int?): Color = when (side) {
@@ -619,13 +628,16 @@ private fun RowerLostBanner(ui: WorkoutUi) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Column {
-            Text("ROWER CONNECTION LOST · reconnecting…", fontWeight = FontWeight.Black,
+            val bike = ui.feed == Activity.BIKE
+            val verb = if (bike) "riding" else "rowing"
+            Text("${if (bike) "BIKE" else "ROWER"} CONNECTION LOST · reconnecting…", fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.error)
             Text(
-                (if (ui.zone2) "Keep rowing: the zone 2 clock runs on heart rate; meters wait until it's back. "
-                else if (ui.intervalSec > 0) "Keep rowing: intervals still end on the clock. "
-                else "Keep rowing. If it isn't back by the end of the interval, tap INTERVAL DONE. ") +
-                    "If it stays lost, check the monitor is still on Connect App.",
+                (if (ui.activity == Activity.ZONE2) "Keep $verb: the clock runs on heart rate; distance waits until it's back. "
+                else if (ui.intervalSec > 0) "Keep $verb: intervals still end on the clock. "
+                else "Keep $verb. If it isn't back by the end of the interval, tap INTERVAL DONE. ") +
+                    (if (bike) "If it stays lost, check the bike's display is on and no other app is connected."
+                    else "If it stays lost, check the monitor is still on Connect App."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )

@@ -65,7 +65,7 @@ fun Zone2Screen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ZONE 2", fontSize = 28.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary,
+            Text("ENDURANCE", fontSize = 28.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("Back") }
         }
@@ -82,11 +82,13 @@ fun Zone2Screen(
                 Choice("None", s.zone2Machine == "none") { set { it.copy(zone2Machine = "none") } }
                 Choice("Rower", s.zone2Machine == "row") { set { it.copy(zone2Machine = "row") } }
                 Choice("Treadmill", s.zone2Machine == "run") { set { it.copy(zone2Machine = "run") } }
+                Choice("Bike", s.zone2Machine == "bike") { set { it.copy(zone2Machine = "bike") } }
             }
             when (s.zone2Machine) {
                 "row" -> MachineLink(vm.rowMachine, "rower", "On the monitor choose Connect App first.")
                 "run" -> MachineLink(vm.treadmill, "treadmill", "Close the Sole app first. Log incline changes with Incline − / + during the workout.")
-                else -> Text("Heart rate only: bike, shiko, a walk outside, anything steady.",
+                "bike" -> MachineLink(vm.bike, "bike", "Wake the bike's display and close any other bike app first.")
+                else -> Text("Heart rate only: shiko, a walk outside, anything steady.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -153,13 +155,13 @@ fun Zone2Screen(
 
         if (list.isNotEmpty()) {
             SectionCard {
-                Label("Recent zone 2")
+                Label("Recent endurance")
                 list.take(6).forEach { z ->
                     Column(Modifier.fillMaxWidth().clickable { onOpen(z) }.padding(vertical = 4.dp)) {
                         Text("${z2Day.format(Date(z.startMillis))} · ${z.shape}", fontWeight = FontWeight.SemiBold)
                         val pct = (z.zone2Pct?.let { "$it% in zone" } ?: "no heart rate") +
                             (z.zone2Meters?.let { " · " + com.laurio.slamlog.data.Units.distance(z.zone2On!!, it) } ?: "") +
-                            (z.zone2Pace?.let { " · " + mmss(it.roundToInt()) + com.laurio.slamlog.data.Units.paceLabel(z.zone2On!!) } ?: "")
+                            (z.zone2Pace?.let { " · " + com.laurio.slamlog.data.Units.paceText(z.zone2On!!, it) } ?: "")
                         val hr = if (z.avgHr > 0) " · avg ${z.avgHr} bpm" else ""
                         Text("$pct$hr", style = MaterialTheme.typography.bodySmall, color = Mint)
                     }
@@ -173,9 +175,13 @@ fun Zone2Screen(
     }
 }
 
-/** Zone 2: connect the chosen machine (rower or treadmill) right here. */
+/**
+ * Connect a machine (rower, treadmill or bike) right here. [tail] follows the hint; by default it says
+ * the workout still runs on heart rate without the machine.
+ */
 @Composable
-private fun MachineLink(m: RowerManager, what: String, hint: String) {
+internal fun MachineLink(m: RowerManager, what: String, hint: String,
+                         tail: String = " Without it connected, the workout still runs on heart rate.") {
     val st by m.state.collectAsState()
     val name by m.name.collectAsState()
     val data by m.data.collectAsState()
@@ -185,7 +191,8 @@ private fun MachineLink(m: RowerManager, what: String, hint: String) {
     Text(
         when (st) {
             RowerManager.State.CONNECTED -> "Connected · ${name ?: what}" +
-                (data?.speedKmh?.let { " · %.1f mph".format(it / 1.609344) } ?: "")
+                (data?.speedKmh?.let { " · %.1f mph".format(it / 1.609344) } ?: "") +
+                (data?.strokeRate?.takeIf { what == "bike" }?.let { " · ${it.roundToInt()} rpm" } ?: "")
             RowerManager.State.CONNECTING -> "Connecting to ${name ?: "the $what"}…"
             RowerManager.State.SCANNING -> "Searching for the $what…"
             RowerManager.State.IDLE -> if (m.hasSavedRower) "Not connected" else "No $what paired yet"
@@ -212,6 +219,6 @@ private fun MachineLink(m: RowerManager, what: String, hint: String) {
             }
         }
     }
-    Text(hint + " Without it connected, zone 2 still runs on heart rate.",
+    Text(hint + tail,
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

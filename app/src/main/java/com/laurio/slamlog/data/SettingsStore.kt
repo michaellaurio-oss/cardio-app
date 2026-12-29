@@ -48,6 +48,9 @@ class SettingsStore(context: Context) {
         runWarmupSec = p.getInt("runWarmupSec", 0),
         rowBaseline = MachineBaseline.fromJson(p.getString("rowBaseline", null), MachineBaseline.ROW_DEFAULT),
         runBaseline = MachineBaseline.fromJson(p.getString("runBaseline", null), MachineBaseline.RUN_DEFAULT),
+        bikeSetup = MachineBaseline.fromJson(p.getString("bikeSetup", null), MachineBaseline.BIKE_SETUP_DEFAULT),
+        bikeBaseline = MachineBaseline.fromJson(p.getString("bikeBaseline", null), MachineBaseline.BIKE_DEFAULT),
+        intervalMachine = p.getString("intervalMachine", "row") ?: "row",
         zone2LowBpm = p.getInt("zone2LowBpm", 0),
         zone2HighBpm = p.getInt("zone2HighBpm", 0),
         zone2Sec = p.getInt("zone2Sec", 45 * 60),
@@ -101,6 +104,9 @@ class SettingsStore(context: Context) {
             .putInt("runWarmupSec", s.runWarmupSec)
             .putString("rowBaseline", s.rowBaseline.toJson().toString())
             .putString("runBaseline", s.runBaseline.toJson().toString())
+            .putString("bikeSetup", s.bikeSetup.toJson().toString())
+            .putString("bikeBaseline", s.bikeBaseline.toJson().toString())
+            .putString("intervalMachine", s.intervalMachine)
             .putInt("zone2LowBpm", s.zone2LowBpm)
             .putInt("zone2HighBpm", s.zone2HighBpm)
             .putInt("zone2Sec", s.zone2Sec)
@@ -158,4 +164,12 @@ class SettingsStore(context: Context) {
     var treadmillName: String?
         get() = p.getString("treadmillName", null)
         set(v) = p.edit().putString("treadmillName", v).apply()
+
+    var bikeAddress: String?
+        get() = p.getString("bikeAddress", null)
+        set(v) = p.edit().putString("bikeAddress", v).apply()
+
+    var bikeName: String?
+        get() = p.getString("bikeName", null)
+        set(v) = p.edit().putString("bikeName", v).apply()
 }

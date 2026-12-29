@@ -56,7 +56,7 @@ object Progress {
                 "${if (t.intervalSec > 0) mmss(t.intervalSec) else Units.distance(t.activity, t.distanceM)} intervals (baseline is $bEach)"
             !b.byTime && (t.intervalSec > 0 || kotlin.math.abs(t.distanceM - b.distanceM) > 2) ->
                 "${if (t.intervalSec > 0) mmss(t.intervalSec) else Units.distance(t.activity, t.distanceM)} intervals (baseline is $bEach)"
-            t.isRow && t.resistance != b.resistance -> "resistance ${t.resistance} (baseline is ${b.resistance})"
+            (t.isRow || t.isBike) && t.resistance != b.resistance -> "resistance ${t.resistance} (baseline is ${b.resistance})"
             t.isRun && t.speedTenthsMph != b.speedTenthsMph -> "run at ${mph(t.speedTenthsMph)} (baseline is ${mph(b.speedTenthsMph)})"
             t.isRun && t.walkSpeedTenthsMph != b.walkSpeedTenthsMph -> "walk at ${mph(t.walkSpeedTenthsMph)} (baseline is ${mph(b.walkSpeedTenthsMph)})"
             t.isRun && t.inclineTenths != b.inclineTenths -> "a different incline"
@@ -189,7 +189,7 @@ fun buildCsv(sessions: List<Session>): String {
             sb.append(s.activity.key).append(',')
             sb.append(if (s.isMachine) (if (set.meters > 0) set.meters else s.distanceM).takeIf { it > 0 } ?: ""
                 else if (s.isZone2 && set.meters > 0) set.meters else "").append(',')
-            sb.append(if (s.isRow && s.resistance > 0) s.resistance else "").append(',')
+            sb.append(if ((s.isRow || s.isBike) && s.resistance > 0) s.resistance else "").append(',')
             sb.append((s.pace(set) ?: s.zone2Pace)?.let { "%.1f".format(Locale.US, it) } ?: "").append(',')
             sb.append(if (set.strokes > 0) set.strokes else "").append(',')
             sb.append(if (set.avgSpm > 0) "%.1f".format(Locale.US, set.avgSpm) else "").append(',')

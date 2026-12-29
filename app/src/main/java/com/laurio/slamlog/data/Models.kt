@@ -8,10 +8,13 @@ import kotlin.math.roundToInt
 
 /** Which kind of workout a session is. Stored by [key] in saved workouts. */
 enum class Activity(val key: String) {
-    SLAM("slam"), ROW("row"), RUN("run"), ZONE2("zone2");
+    SLAM("slam"), ROW("row"), RUN("run"), ZONE2("zone2"), BIKE("bike");
 
-    /** Rowing and walk/run are interval workouts on a machine (no reps, no mic). Zone 2 is one steady session. */
-    val isMachine: Boolean get() = this == ROW || this == RUN
+    /**
+     * Rowing, walk/run and bike are interval workouts on a machine (no reps, no mic). ZONE2 is the
+     * Endurance workout (one steady session; the key stays "zone2" so saved workouts keep loading).
+     */
+    val isMachine: Boolean get() = this == ROW || this == RUN || this == BIKE
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: SLAM
@@ -23,16 +26,27 @@ object Units {
     const val METERS_PER_MILE = 1609.344
 
     /** Meters per pace unit. */
-    fun paceMeters(a: Activity) = if (a == Activity.RUN) METERS_PER_MILE else 500.0
+    /** Walk/run and bike count in miles; rowing in meters. */
+    fun miles(a: Activity?) = a == Activity.RUN || a == Activity.BIKE
 
-    fun paceLabel(a: Activity) = if (a == Activity.RUN) "/mi" else "/500 m"
+    fun paceMeters(a: Activity) = if (miles(a)) METERS_PER_MILE else 500.0
+
+    fun paceLabel(a: Activity) = if (miles(a)) "/mi" else "/500 m"
 
     fun distance(a: Activity, meters: Int): String =
-        if (a == Activity.RUN) "%.2f mi".format(meters / METERS_PER_MILE) else "%,d m".format(meters)
+        if (miles(a)) "%.2f mi".format(meters / METERS_PER_MILE) else "%,d m".format(meters)
+
+    /**
+     * How a pace (seconds per [paceMeters]) reads for [a]: the bike as an average speed ("15.2 mph"),
+     * the others as time per unit ("8:20/mi", "2:05/500 m").
+     */
+    fun paceText(a: Activity, paceSec: Double): String =
+        if (a == Activity.BIKE) "%.1f mph".format(3600 / paceSec)
+        else paceSec.roundToInt().let { "%d:%02d".format(it / 60, it % 60) } + paceLabel(a)
 
     /** Spoken, e.g. "1.25 miles" or "500 meters". */
     fun spokenDistance(a: Activity, meters: Int): String {
-        if (a != Activity.RUN) return "$meters meters"
+        if (!miles(a)) return "$meters meters"
         val mi = "%.2f".format(java.util.Locale.US, meters / METERS_PER_MILE).trimEnd('0').trimEnd('.')
         return if (mi == "1") "1 mile" else "$mi miles"
     }
@@ -69,6 +83,9 @@ data class MachineBaseline(
         val ROW_DEFAULT = MachineBaseline(intervals = 8, byTime = false, intervalSec = 300, distanceM = 500, resistance = 5)
         val RUN_DEFAULT = MachineBaseline(intervals = 6, byTime = true, intervalSec = 120, distanceM = 402,
             speedTenthsMph = 60, walkSpeedTenthsMph = 30, inclineTenths = 10)
+        /** Bike intervals: the workout set on the Bike screen, and the bike baseline test. */
+        val BIKE_SETUP_DEFAULT = MachineBaseline(intervals = 6, byTime = true, intervalSec = 180, distanceM = 1609, resistance = 5)
+        val BIKE_DEFAULT = MachineBaseline(intervals = 6, byTime = true, intervalSec = 180, distanceM = 1609, resistance = 5)
 
         fun fromJson(text: String?, fallback: MachineBaseline): MachineBaseline = try {
             val o = JSONObject(text ?: return fallback)
@@ -127,7 +144,7 @@ data class WorkoutConfig(
     val zone2High: Int = 0,
     /** Zone 2: how much the limits were raised for an elevated heart rate day (0 = normal). */
     val zone2ElevatedBpm: Int = 0,
-    /** Zone 2: the machine it's done on (ROW or RUN), whose data is recorded too; null = none. */
+    /** Zone 2: the machine it's done on (ROW, RUN or BIKE), whose data is recorded too; null = none. */
     val zone2Machine: Activity? = null,
 ) {
     /**
@@ -222,6 +239,11 @@ data class UserSettings(
     val zone2ElevatedDay: Long = 0,
     /** Zone 2 machine: "none", "row" (rowing machine) or "run" (treadmill). */
     val zone2Machine: String = "none",
+    /** Bike intervals (set on the Bike screen) and the bike baseline test. */
+    val bikeSetup: MachineBaseline = MachineBaseline.BIKE_SETUP_DEFAULT,
+    val bikeBaseline: MachineBaseline = MachineBaseline.BIKE_DEFAULT,
+    /** The machine Intervals last showed: "row", "run" or "bike". */
+    val intervalMachine: String = "row",
 ) {
     val birthday: LocalDate?
         get() = birthDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -237,7 +259,11 @@ data class UserSettings(
 
     val maxHr: Int get() = if (maxHrOverride > 0) maxHrOverride else estimatedMaxHr
 
-    fun machineBaseline(a: Activity): MachineBaseline = if (a == Activity.RUN) runBaseline else rowBaseline
+    fun machineBaseline(a: Activity): MachineBaseline = when (a) {
+        Activity.RUN -> runBaseline
+        Activity.BIKE -> bikeBaseline
+        else -> rowBaseline
+    }
 
     /** The recovery target a baseline test of [a] is timed to. */
     fun baselineTarget(a: Activity): Int = if (a == Activity.SLAM) baselineTargetHr else machineBaseline(a).targetHr
@@ -381,10 +407,13 @@ data class Session(
 
     val isRow: Boolean get() = activity == Activity.ROW
     val isRun: Boolean get() = activity == Activity.RUN
+    val isBike: Boolean get() = activity == Activity.BIKE
     val isZone2: Boolean get() = activity == Activity.ZONE2
 
     /** Zone 2 on a machine: which one (its units for distance and pace); null otherwise. */
-    val zone2On: Activity? get() = if (!isZone2) null else when (zone2Machine) { "row" -> Activity.ROW; "run" -> Activity.RUN; else -> null }
+    val zone2On: Activity? get() = if (!isZone2) null else when (zone2Machine) {
+        "row" -> Activity.ROW; "run" -> Activity.RUN; "bike" -> Activity.BIKE; else -> null
+    }
 
     /** Zone 2 on a machine: meters covered from first reaching the zone, and pace per unit; null without them. */
     val zone2Meters: Int? get() = sets.sumOf { it.meters }.takeIf { zone2On != null && it > 0 }
@@ -445,7 +474,7 @@ data class Session(
         val n = if (plannedSets > 0) plannedSets else sets.size
         val each = if (intervalSec > 0) "%d:%02d".format(intervalSec / 60, intervalSec % 60) else Units.distance(activity, distanceM)
         return when (activity) {
-            Activity.ROW -> "$n × $each" + (if (resistance > 0) " · resistance $resistance" else "")
+            Activity.ROW, Activity.BIKE -> "$n × $each" + (if (resistance > 0) " · resistance $resistance" else "")
             Activity.RUN -> "$n × $each" + (if (speedTenthsMph > 0) " · run %.1f".format(speedTenthsMph / 10.0) else "") +
                 (if (walkSpeedTenthsMph > 0) " / walk %.1f".format(walkSpeedTenthsMph / 10.0) else "") +
                 (if (speedTenthsMph > 0) " mph" else "") +
@@ -454,7 +483,7 @@ data class Session(
             Activity.ZONE2 -> "%d:%02d".format(intervalSec / 60, intervalSec % 60) +
                 (if (zone2LowBpm > 0) " · $zone2LowBpm–$zone2HighBpm bpm" else "") +
                 (if (zone2ElevatedBpm > 0) " · elevated +$zone2ElevatedBpm" else "") +
-                (when (zone2Machine) { "row" -> " · rower"; "run" -> " · treadmill"; else -> "" })
+                (when (zone2Machine) { "row" -> " · rower"; "run" -> " · treadmill"; "bike" -> " · bike"; else -> "" })
         } + if (warmupSec > 0) " · %d:%02d warm-up".format(warmupSec / 60, warmupSec % 60) else ""
     }
 

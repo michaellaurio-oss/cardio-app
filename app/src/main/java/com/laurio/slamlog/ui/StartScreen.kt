@@ -32,9 +32,8 @@ fun StartScreen(
     vm: WorkoutViewModel,
     onRequestPermissions: () -> Unit,
     onSlamBall: () -> Unit,
-    onRowing: () -> Unit,
-    onRun: () -> Unit,
-    onZone2: () -> Unit,
+    onIntervals: () -> Unit,
+    onEndurance: () -> Unit,
     onAboutYou: () -> Unit,
 ) {
     val settings by vm.settings.collectAsState()
@@ -64,9 +63,8 @@ fun StartScreen(
 
         Label("Choose a workout")
         WorkoutChoice("SLAM BALL", "Sets of slams, counted by the mic", Orange, onSlamBall)
-        WorkoutChoice("ROWING MACHINE", "Intervals with rest until your heart rate recovers", Sky, onRowing)
-        WorkoutChoice("WALK / RUN", "Treadmill run intervals, walking until your heart rate recovers", Mint, onRun)
-        WorkoutChoice("ZONE 2", "Steady session with alerts if your heart rate leaves zone 2", Amber, onZone2)
+        WorkoutChoice("INTERVALS", "Rower, walk/run or bike, resting until your heart rate recovers", Sky, onIntervals)
+        WorkoutChoice("ENDURANCE", "One long steady session in zone 2, on a machine or not", Amber, onEndurance)
 
         // About you: birthday, weight, max HR and the heart rate warning, shared by both workouts.
         SectionCard(Modifier.clickable(onClick = onAboutYou)) {
