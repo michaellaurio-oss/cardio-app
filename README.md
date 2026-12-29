@@ -186,7 +186,16 @@ baseline settings are compared; finished baseline tests are locked by default.
 your heart rate in zone 2. The zone is 60–70% of your max heart rate by default, or your own low and high
 limits. Choose the time in zone 2 (default 45 min, 5-minute steps up to 3 hours).
 
-- **Machine: None · Rower · Treadmill · Bike.** Pick a machine and connect it right on the Endurance
+- **Target: Zone 2 or Free.** Zone 2 is everything below. Free is a plain clock from GO with no zone alerts
+  (heart rate and its zone on screen); afterwards you see your time in each zone, including zone 2.
+- **Length: Time goal or Open-ended.** Open-ended has no goal: the clock runs until you tap FINISH AND SAVE.
+- **Outdoor (GPS)** for hikes, walks and runs outside: distance, speed, pace and moving time from the phone's
+  GPS; climb and descent from the phone's barometer (GPS altitude if it has none); an elevation chart on the
+  summary; "Climbed N feet" at the end. Asks for location permission the first time ("While using the app",
+  Precise); keeps recording with the screen off. GPS runs only while the Endurance screen is open on Outdoor
+  and during the session.
+- The Endurance history can be filtered by machine (All · None · Rower · Treadmill · Bike · Outdoor).
+- **Machine: None · Rower · Treadmill · Bike · Outdoor (GPS).** Pick a machine and connect it right on the Endurance
   screen: from when you first reach the zone it records distance and pace (rower: meters, pace /500 m,
   stroke rate, watts; treadmill: belt speed, miles, pace /mi, and the incline you log with − / +; bike:
   miles, average mph, rpm, watts). The

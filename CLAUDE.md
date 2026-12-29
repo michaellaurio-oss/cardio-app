@@ -117,8 +117,18 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 - Screen layout (Dec 2026 restructure): `StartScreen` offers Slam Ball · Intervals · Endurance. Intervals =
   `RowingScreen` / `RunScreen` / `BikeScreen`, each topped by `IntervalsHeader` (Rower · Walk/Run · Bike,
   `UserSettings.intervalMachine` remembers the last; MainActivity `pickMachine`). Endurance = `Zone2Screen`
-  (title ENDURANCE; `Activity.ZONE2` key stays "zone2"). Step 2, not built yet: Endurance target Zone 2 or Free
-  (plain clock, no zone alerts) and open-ended length.
+  (title ENDURANCE; `Activity.ZONE2` key stays "zone2"). Target: `UserSettings.zone2Free` → `WorkoutConfig/WorkoutUi/
+  Session.zone2Free`: `zone2Tick` sets `z2Reached` at once, clock = `setElapsedSec`, no alerts, `FreeStatus` (HR + its
+  zone), no raise row; zone time still recorded. Length: `UserSettings.zone2Open` → `intervalSec = 0` (no goal, big
+  FINISH AND SAVE, spoken time every 15 min in Free). `HistoryScreen(machineFilter = true)` for Endurance.
+- Outdoor (`Activity.OUTDOOR`, only ever a zone 2 "machine", `zone2Machine = "outdoor"`): `gps/OutdoorTracker`
+  (`vm.outdoor`): LocationManager GPS 1 s (fixes over 25 m accuracy ignored; distance only while moving, jumps
+  over 12 m/s dropped; smoothed speed), barometer `TYPE_PRESSURE` (EMA, offset tied once to GPS altitude, MSL on
+  Android 14+) else GPS altitude; climb/descent with a 2 m (baro) / 6 m (GPS) dead band, `resetCounts()` when the
+  clock starts. Emits `RowerData(total m, speedKmh)` into `onRowerData`. VM: `movingSec` (> 0.8 mph),
+  `elevSamples` every 10 s → `Session.climbM/descentM/movingSec/elevSamples/elevSource`; `WorkoutUi.climbM/gpsFix`.
+  `GpsLink` on Zone2Screen asks for location and runs GPS while shown (`stopOutdoorIfIdle` on leave). Service
+  adds `FOREGROUND_SERVICE_TYPE_LOCATION` only when the permission is granted. Summary `ElevationChart`.
 - Bike (`Activity.BIKE`, `isMachine`): YOSUDA-BK-xxxx, fw 0.1.20, FTMS Indoor Bike Data 0x2AD2 alternating two
   packets: flags 0x0057 (avg speed, cadence u16/2 rpm, total distance u24 m, power s16 W) and flags 0x0B00 (bytes `00 0b`:
   speed u16/100 km/h, energy, HR 0, elapsed). `RowerManager(kind = BIKE)` (`vm.bike`, `parseBike` merges both
