@@ -44,6 +44,7 @@ fun RowerTestScreen(vm: WorkoutViewModel, onBack: () -> Unit, treadmill: Boolean
     val streams by probe.streams.collectAsState()
     val rower by probe.rower.collectAsState()
     val actions by probe.actions.collectAsState()
+    val soleOn by probe.soleOn.collectAsState()
     probe.treadmillMode = treadmill
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
@@ -89,6 +90,19 @@ fun RowerTestScreen(vm: WorkoutViewModel, onBack: () -> Unit, treadmill: Boolean
             if (treadmill && layout.isNotEmpty()) {
                 Button(onClick = { probe.requestControl() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Take control (standard command)")
+                }
+                Label("Sole private channel")
+                Text(
+                    "Stand on the side rails, not the belt, with the safety key clipped on. These send only " +
+                        "\"OK\" replies and a hello, never speed or incline commands.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Button(onClick = { probe.toggleSoleReplies() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (soleOn) "Step A: stop OK replies" else "Step A: send OK replies every second")
+                }
+                OutlinedButton(onClick = { probe.soleHello() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Step B: say hello (once)")
                 }
             }
             actions.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }

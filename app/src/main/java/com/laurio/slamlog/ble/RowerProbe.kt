@@ -151,6 +151,7 @@ class RowerProbe(context: Context) {
     }
 
     fun disconnect() {
+        stopSoleReplies()
         queue.clear()
         try {
             gatt?.disconnect()
@@ -284,6 +285,81 @@ class RowerProbe(context: Context) {
         log(if (ok) "Sent Request Control (00) to 2ad9." else "Couldn't send Request Control (busy? try again in a second).")
     }
 
+    // ---------- Sole private channel (treadmills; read-only experiment) ----------
+    //
+    // How Sole treadmills talk on their Microchip "transparent UART" service, as the open-source QZ app
+    // (qdomyos-zwift, solef80treadmill) reads them: frames "5b len … 5d" written to 49535343-8841 and
+    // received on 49535343-1e4d. An 18-byte frame carries heart rate (byte 9), speed in mph ×10 (byte 10)
+    // and incline (byte 11). The app keeps acknowledging with "OK" frames about once a second.
+    // Only these are sent here: the two "OK" replies and the "f0" hello. Never QZ's other F63 start-up
+    // frames (f1 xx are speed/incline button presses; 03/04/07/08/24 set up workouts).
+
+    private val soleReplies = object : Runnable {
+        override fun run() {
+            writeSole(SOLE_OK_10, "OK 10")
+            handler.postDelayed({ writeSole(SOLE_OK_06, "OK 06") }, 300)
+            handler.postDelayed(this, 1000)
+        }
+    }
+    private val _soleOn = MutableStateFlow(false)
+    val soleOn: StateFlow<Boolean> = _soleOn
+
+    /** Step A: start or stop sending the two "OK" acknowledgements once a second. */
+    fun toggleSoleReplies() {
+        if (_soleOn.value) stopSoleReplies()
+        else {
+            if (gatt == null) return log("Not connected.")
+            log("Started sending OK replies (5b 04 00 10 4f 4b 5d, 5b 04 00 06 4f 4b 5d) every second.")
+            _soleOn.value = true
+            handler.post(soleReplies)
+        }
+    }
+
+    private fun stopSoleReplies() {
+        handler.removeCallbacks(soleReplies)
+        if (_soleOn.value) log("Stopped OK replies.")
+        _soleOn.value = false
+    }
+
+    /** Step B: the first frame QZ sends to a Sole treadmill ("5b 01 f0 5d"), once. */
+    fun soleHello() = writeSole(SOLE_HELLO, "hello (f0)", logIt = true)
+
+    private var soleWrites = 0
+
+    private fun writeSole(bytes: ByteArray, what: String, logIt: Boolean = false) {
+        val g = gatt ?: return
+        val c = g.getService(SOLE_SERVICE)?.getCharacteristic(SOLE_WRITE) ?: return log("No Sole write channel.")
+        val type = if ((c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0)
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        val ok = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                g.writeCharacteristic(c, bytes, type) == BluetoothGatt.GATT_SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                c.value = bytes
+                c.writeType = type
+                @Suppress("DEPRECATION")
+                g.writeCharacteristic(c)
+            }
+        } catch (_: Exception) { false }
+        soleWrites++
+        // The once-a-second replies would flood the log: note the first few and any failures only.
+        if (logIt || !ok || soleWrites <= 4) log("Sent $what (${hex(bytes)}): " + if (ok) "ok" else "failed")
+    }
+
+    /** Decode a Sole 18-byte data frame as QZ does; empty if it isn't one. */
+    private fun parseSole(v: ByteArray): Map<String, String> {
+        if (v.size != 18) return emptyMap()
+        val hr = v[9].toInt() and 0xff
+        val speed = (v[10].toInt() and 0xff) / 10.0
+        val incline = v[11].toInt() and 0xff
+        return linkedMapOf(
+            "Speed (Sole)" to "%.1f mph".format(speed),
+            "Incline (Sole)" to "$incline",
+            "Heart rate (Sole)" to "$hr",
+        )
+    }
+
     private fun gotRead(c: BluetoothGattCharacteristic, value: ByteArray) {
         val text = value.toString(Charsets.UTF_8).filter { it.code in 32..126 }
         reads += "${CHAR_NAMES[short(c.uuid)] ?: short(c.uuid)}: $text"
@@ -296,10 +372,11 @@ class RowerProbe(context: Context) {
         val h = hex(value)
         if (old?.hex != h) {
             val list = history.getOrPut(id) { mutableListOf() }
-            if (list.size < 80) list += "${(System.currentTimeMillis() - connectedAt) / 1000} s: $h"
+            if (list.size < 150) list += "${(System.currentTimeMillis() - connectedAt) / 1000} s: $h"
         }
         _streams.value = _streams.value + (id to Stream(id, (old?.count ?: 0) + 1, h))
         if (id == "2ad1") _rower.value = parseRowerData(value)
+        if (id == SOLE_NOTIFY_ID) parseSole(value).takeIf { it.isNotEmpty() }?.let { _rower.value = it }
         if (id == "2acd") _rower.value = RowerManager.parseTreadmill(value, 0)?.let { t ->
             listOfNotNull(
                 t.speedKmh?.let { "Speed" to "%.1f mph".format(it / 1.609344) },
@@ -338,6 +415,12 @@ class RowerProbe(context: Context) {
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private val FTMS_SERVICE: UUID = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb")
         private val CONTROL_POINT: UUID = UUID.fromString("00002ad9-0000-1000-8000-00805f9b34fb")
+        private val SOLE_SERVICE: UUID = UUID.fromString("49535343-fe7d-4ae5-8fa9-9fafd205e455")
+        private val SOLE_WRITE: UUID = UUID.fromString("49535343-8841-43f4-a8d4-ecbe34729bb3")
+        private const val SOLE_NOTIFY_ID = "49535343-1e4d-4bd9-ba61-23c647249616"
+        private val SOLE_OK_10 = byteArrayOf(0x5b, 0x04, 0x00, 0x10, 0x4f, 0x4b, 0x5d)
+        private val SOLE_OK_06 = byteArrayOf(0x5b, 0x04, 0x00, 0x06, 0x4f, 0x4b, 0x5d)
+        private val SOLE_HELLO = byteArrayOf(0x5b, 0x01, 0xf0.toByte(), 0x5d)
         private val READ_THESE = setOf("2a29", "2a24", "2a26", "2a28", "2acc")
 
         private val SERVICE_NAMES = mapOf(

@@ -73,7 +73,13 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
   incline (incline changes never appear), empty features read; Request Control (op 0x00) is accepted but not
   answered and changes nothing. So `parseTreadmill` keeps fields read before a short packet ends, and the VM adds
   up run meters from speed × time between readings (`beltMeters`, gaps > 3 s skipped) when no distance is sent.
-  Incline stays the set value. Sole's private UART services (49535343-…) are unused. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
+  Incline stays the set value. Sole's private UART service (49535343-fe7d…): Michael wants ALL the data, so the
+  Treadmill test has a read-only experiment based on how QZ's solef80treadmill reads Sole machines: frames
+  "5b len … 5d" written to 49535343-8841, received on 49535343-1e4d; an 18-byte frame = HR byte 9, speed mph×10
+  byte 10, incline byte 11; the app ACKs "5b 04 00 10 4f 4b 5d" and "5b 04 00 06 4f 4b 5d" each second (Step A,
+  `toggleSoleReplies`) and QZ's first frame is "5b 01 f0 5d" (Step B, `soleHello`). Never send QZ's other F63
+  init frames: f1 02/03/04/05 are speed/incline up/down presses, f1 06 unknown, 03/04/07/08/24 set up workouts.
+  Michael tests standing on the side rails with the safety key on. HR is what matters for walk/run. Run screen asks run time/distance + run speed, walk time
   (one value written to both `runMinRestSec`/`runRestSec`) + walk speed (`runWalkSpeedTenthsMph`, saved as
   `Session.walkSpeedTenthsMph`), incline. Speech calls the speed to set at each run and walk. `WorkoutConfig.clockEndSec`: run intervals
   end on the clock, by time or distance ÷ set speed; meters/pace come from the set speed. `RowingTrendsScreen(activity=…)` and `RowerTestScreen(treadmill=…)`
