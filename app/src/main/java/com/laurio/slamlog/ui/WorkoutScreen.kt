@@ -551,6 +551,9 @@ private fun Zone2Status(ui: WorkoutUi, bpm: Int?) {
             }
         }
         Zone2Bar(ui.zone2Low, ui.zone2High, bpm)
+        // Live speed etc. while getting to the zone (distance starts counting in the zone).
+        if (ui.feed == Activity.OUTDOOR && !ui.gpsFix) GpsSearching()
+        if (ui.feed != null && ui.rowLive) MachineStats(ui)
         return
     }
     val (status, hint) = when (ui.zone2Side) {

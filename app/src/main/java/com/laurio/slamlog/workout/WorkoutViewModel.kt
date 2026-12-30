@@ -252,8 +252,15 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         lastSpeedAt = d.at
         val u = _ui.value
         if (feed == null || u.phase != Phase.WORK) return
-        // Zone 2 counts distance from first reaching the zone, like its clock and average heart rate.
-        if (zone2 && !z2Reached) return
+        // Zone 2 counts distance from first reaching the zone, like its clock and average heart rate;
+        // before that the live readings (speed, rpm, watts) still show, so he can find his pace.
+        if (zone2 && !z2Reached) {
+            val mph = d.speedKmh?.let { it / 1.609344 }
+            val pace = if (feed == Activity.RUN || feed == Activity.BIKE || feed == Activity.OUTDOOR)
+                mph?.takeIf { it > 0.5 }?.let { (3600 / it).roundToInt() } else d.paceSec
+            _ui.value = u.copy(rowLive = true, spm = d.strokeRate, paceSec = pace, watts = d.watts, speedMph = mph)
+            return
+        }
         // A treadmill that sends speed but no distance: meters = speed × time between readings (gaps over
         // 3 s, e.g. a dropout, aren't filled in).
         if (feed == Activity.RUN && d.distanceM == null && d.speedKmh != null && prevSpeedAt > 0) {
