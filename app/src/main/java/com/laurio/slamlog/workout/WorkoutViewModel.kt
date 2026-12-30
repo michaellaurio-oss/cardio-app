@@ -153,6 +153,13 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         if (feed == Activity.OUTDOOR) outdoor.state.value == com.laurio.slamlog.gps.OutdoorTracker.State.FIX
         else activeMachine.state.value == RowerManager.State.CONNECTED
 
+    /** Where the Incline − / + row starts: the set incline for walk/run, 3% for Endurance on the treadmill (Michael's usual). */
+    private fun startIncline() = when {
+        cfg.activity == Activity.RUN -> cfg.inclineTenths
+        cfg.activity == Activity.ZONE2 && cfg.zone2Machine == Activity.RUN -> 30
+        else -> 0
+    }
+
     /** Leaving the Endurance screen: switch GPS off unless a workout is using it. */
     fun stopOutdoorIfIdle() {
         if (_ui.value.phase == Phase.IDLE || _ui.value.phase == Phase.DONE) outdoor.stop()
@@ -529,7 +536,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
         z2In = 0; z2Below = 0; z2Above = 0; z2OutRun = 0; z2LastSide = 0; z2Quiet = 0
         z2Alerted = false; z2Reached = false; doneSaid = false
         movingSec = 0; outdoorSec = 0; elevSamples.clear()
-        inclineNow = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0
+        inclineNow = startIncline()
         rowerSeen = (feed == Activity.ROW || feed == Activity.BIKE) && machineConnected()
         rowerLostSec = 0
         startMillis = System.currentTimeMillis()
@@ -562,7 +569,7 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             zone2Raise = cfg.zone2ElevatedBpm,
             zone2Free = cfg.zone2Free,
             maxHr = _settings.value.maxHr,
-            inclineTenths = if (cfg.activity == Activity.RUN) cfg.inclineTenths else 0,
+            inclineTenths = startIncline(),
             feed = feed,
         )
         if (zone2) {
