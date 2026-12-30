@@ -131,9 +131,9 @@ fun MachineBaselineSettingsScreen(vm: WorkoutViewModel, activity: Activity, onBa
                 Stepper("Walk speed", "%.1f mph".format(b.walkSpeedTenthsMph / 10.0),
                     onMinus = { change { it.copy(walkSpeedTenthsMph = (it.walkSpeedTenthsMph - 1).coerceAtLeast(5)) } },
                     onPlus = { change { it.copy(walkSpeedTenthsMph = (it.walkSpeedTenthsMph + 1).coerceAtMost(60)) } })
-                Stepper("Incline", "%.1f%%".format(b.inclineTenths / 10.0),
-                    onMinus = { change { it.copy(inclineTenths = (it.inclineTenths - 5).coerceAtLeast(0)) } },
-                    onPlus = { change { it.copy(inclineTenths = (it.inclineTenths + 5).coerceAtMost(150)) } })
+                Stepper("Incline", "${(b.inclineTenths + 5) / 10}%",
+                    onMinus = { change { it.copy(inclineTenths = ((it.inclineTenths + 5) / 10 - 1).coerceAtLeast(0) * 10) } },
+                    onPlus = { change { it.copy(inclineTenths = ((it.inclineTenths + 5) / 10 + 1).coerceAtMost(15) * 10) } })
             } else {
                 Stepper("Resistance", "${b.resistance}",
                     onMinus = { change { it.copy(resistance = (it.resistance - 1).coerceAtLeast(1)) } },

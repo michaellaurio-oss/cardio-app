@@ -1044,7 +1044,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun adjustIncline(deltaTenths: Int) {
         if (feed != Activity.RUN) return
-        inclineNow = (inclineNow + deltaTenths).coerceIn(0, 150)
+        // Whole percents (the F63's steps); a half-percent setting from before rounds to the nearest.
+        inclineNow = (((inclineNow + 5) / 10) * 10 + deltaTenths).coerceIn(0, 150)
         _ui.value = _ui.value.copy(inclineTenths = inclineNow)
     }
 

@@ -716,12 +716,12 @@ private fun InclineRow(ui: WorkoutUi, vm: WorkoutViewModel) {
         Column(Modifier.weight(1f)) {
             Text("Incline (set it here too)", style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("%.1f%%".format(ui.inclineTenths / 10.0), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("${(ui.inclineTenths + 5) / 10}%", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        OutlinedButton(onClick = { vm.adjustIncline(-5) }, enabled = ui.inclineTenths > 0,
+        OutlinedButton(onClick = { vm.adjustIncline(-10) }, enabled = ui.inclineTenths > 0,
             modifier = Modifier.height(48.dp)) { Text("−", fontSize = 22.sp) }
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(onClick = { vm.adjustIncline(5) }, enabled = ui.inclineTenths < 150,
+        OutlinedButton(onClick = { vm.adjustIncline(10) }, enabled = ui.inclineTenths < 150,
             modifier = Modifier.height(48.dp)) { Text("+", fontSize = 22.sp) }
     }
 }

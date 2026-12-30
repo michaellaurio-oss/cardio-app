@@ -175,9 +175,10 @@ fun RunScreen(
                 onPlus = { set { it.copy(runTargetHr = (it.runTargetHr + 5).coerceAtMost(200)) } })
 
             Label("Treadmill")
-            Stepper("Incline", "%.1f%%".format(s.runInclineTenths / 10.0),
-                onMinus = { set { it.copy(runInclineTenths = (it.runInclineTenths - 5).coerceAtLeast(0)) } },
-                onPlus = { set { it.copy(runInclineTenths = (it.runInclineTenths + 5).coerceAtMost(150)) } })
+            // Whole percents, like the F63's incline buttons.
+            Stepper("Incline", "${(s.runInclineTenths + 5) / 10}%",
+                onMinus = { set { it.copy(runInclineTenths = ((it.runInclineTenths + 5) / 10 - 1).coerceAtLeast(0) * 10) } },
+                onPlus = { set { it.copy(runInclineTenths = ((it.runInclineTenths + 5) / 10 + 1).coerceAtMost(15) * 10) } })
             Text(
                 (if (s.runByTime) "Each run ends on the clock. "
                 else "Each run ends when $distText at %.1f mph is up: ${mmss((s.runDistanceHundredthsMi / 100.0 / (s.runSpeedTenthsMph / 10.0) * 3600).toInt())}. ".format(s.runSpeedTenthsMph / 10.0)) +
