@@ -132,7 +132,9 @@ He is the only user. Explain build and install steps plainly; he is not a day-to
 - Bike (`Activity.BIKE`, `isMachine`): YOSUDA-BK-xxxx, fw 0.1.20, FTMS Indoor Bike Data 0x2AD2 alternating two
   packets: flags 0x0057 (avg speed, cadence u16/2 rpm, total distance u24 m, power s16 W) and flags 0x0B00 (bytes `00 0b`:
   speed u16/100 km/h, energy, HR 0, elapsed). `RowerManager(kind = BIKE)` (`vm.bike`, `parseBike` merges both
-  with the last reading); cadence goes in `RowerData.strokeRate` → `SetResult.avgSpm`. No resistance sent: the
+  with the last reading); cadence goes in `RowerData.strokeRate` → `SetResult.avgSpm`. Distance is NOT taken from the bike's total-distance
+  counter (it read ~5-6× too high on a real ride, Dec 2026): `onRowerData` adds up speed × time (`beltMeters`), like
+  the F63. No resistance sent: the
   set value is recorded. Settings are a `MachineBaseline` (`UserSettings.bikeSetup`, JSON pref), started by
   `startBike()`; `bikeBaseline` for the test (`startMachineBaseline(BIKE)`). `Units.miles(a)` covers RUN and BIKE;
   `Units.paceText` shows the bike as mph. Drop warning (`checkRower`) covers ROW and BIKE feeds. Zone 2 machine "bike".

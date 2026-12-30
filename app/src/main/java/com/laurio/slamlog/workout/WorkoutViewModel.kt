@@ -261,15 +261,17 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
             _ui.value = u.copy(rowLive = true, spm = d.strokeRate, paceSec = pace, watts = d.watts, speedMph = mph)
             return
         }
-        // A treadmill that sends speed but no distance: meters = speed × time between readings (gaps over
-        // 3 s, e.g. a dropout, aren't filled in).
-        if (feed == Activity.RUN && d.distanceM == null && d.speedKmh != null && prevSpeedAt > 0) {
+        // Meters = speed × time between readings (gaps over 3 s, e.g. a dropout, aren't filled in) for a
+        // treadmill that sends speed but no distance, and always for the bike: the YOSUDA's own distance
+        // counter read about 5-6× too high (Dec 2026: 10.3 mi in 14 min at 7.9 mph), while its speed is right.
+        val fromSpeed = (feed == Activity.RUN && d.distanceM == null) || feed == Activity.BIKE
+        if (fromSpeed && d.speedKmh != null && prevSpeedAt > 0) {
             val dt = (d.at - prevSpeedAt) / 1000.0
             if (dt in 0.0..3.0) beltMeters += d.speedKmh / 3.6 * dt
             intervalMeters = beltMeters.toInt()
         }
         val dist = d.distanceM
-        if (dist != null && prevDist != null && dist >= prevDist && dist - prevDist <= 100) intervalMeters += dist - prevDist
+        if (!fromSpeed && dist != null && prevDist != null && dist >= prevDist && dist - prevDist <= 100) intervalMeters += dist - prevDist
         val st = d.strokes
         if (st != null && prevStrokes != null && st >= prevStrokes && st - prevStrokes <= 10) intervalStrokes += st - prevStrokes
         d.strokeRate?.takeIf { it > 0 }?.let { spmSamples += it }
