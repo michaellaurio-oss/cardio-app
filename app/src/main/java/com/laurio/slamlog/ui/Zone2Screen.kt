@@ -85,7 +85,12 @@ fun Zone2Screen(
 
         SectionCard {
             Label("Machine")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps onto a second line so every choice is visible (no hidden sideways scrolling).
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Choice("None", s.zone2Machine == "none") { set { it.copy(zone2Machine = "none") } }
                 Choice("Rower", s.zone2Machine == "row") { set { it.copy(zone2Machine = "row") } }
                 Choice("Treadmill", s.zone2Machine == "run") { set { it.copy(zone2Machine = "run") } }
